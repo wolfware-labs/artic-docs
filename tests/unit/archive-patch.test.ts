@@ -20,6 +20,8 @@ describe('parseRawDiff', () => {
 
 describe('archiveEntryProblems', () => {
   const add = (path: string, newMode = '100644') => ({ oldMode: '000000', newMode, status: 'A', path });
+  // The version file every valid patch carries, so a test names only the entries it is about.
+  const version = add('src/content/versions/0.1.json');
 
   test('accepts new regular files in the snapshot folders of the slug', () => {
     expect(
@@ -39,7 +41,7 @@ describe('archiveEntryProblems', () => {
     ['another version file', 'src/content/versions/0.2.json'],
     ['the current docs', 'src/content/docs/docs/a.md'],
   ])('rejects %s', (_name, path) => {
-    expect(archiveEntryProblems([add('src/content/docs/0.1/a.md'), add(path)], '0.1')).toEqual([
+    expect(archiveEntryProblems([add('src/content/docs/0.1/a.md'), version, add(path)], '0.1')).toEqual([
       `outside the 0.1 snapshot: ${path}`,
     ]);
   });
@@ -47,14 +49,14 @@ describe('archiveEntryProblems', () => {
   test('rejects a symlink and a submodule', () => {
     expect(
       archiveEntryProblems(
-        [add('src/content/docs/0.1/a.md', '120000'), add('src/content/docs/0.1/b', '160000')],
+        [add('src/content/docs/0.1/a.md', '120000'), add('src/content/docs/0.1/b', '160000'), version],
         '0.1',
       ),
     ).toEqual(['not a regular file (120000): src/content/docs/0.1/a.md', 'not a regular file (160000): src/content/docs/0.1/b']);
   });
 
   test('rejects an executable file', () => {
-    expect(archiveEntryProblems([add('src/content/docs/0.1/a.md', '100755')], '0.1')).toEqual([
+    expect(archiveEntryProblems([add('src/content/docs/0.1/a.md', '100755'), version], '0.1')).toEqual([
       'not a regular file (100755): src/content/docs/0.1/a.md',
     ]);
   });
@@ -62,6 +64,7 @@ describe('archiveEntryProblems', () => {
   test('rejects changes to files that exist', () => {
     const entries = [
       add('src/content/docs/0.1/a.md'),
+      version,
       { oldMode: '100644', newMode: '100644', status: 'M', path: 'src/content/docs/0.1/b.md' },
       { oldMode: '100644', newMode: '000000', status: 'D', path: 'README.md' },
       { oldMode: '100644', newMode: '100755', status: 'M', path: 'src/content/docs/0.1/c.md' },
@@ -74,8 +77,23 @@ describe('archiveEntryProblems', () => {
   });
 
   test('rejects a patch with no docs pages', () => {
-    expect(archiveEntryProblems([add('src/content/versions/0.1.json')], '0.1')).toEqual([
-      'no pages under src/content/docs/0.1/',
+    expect(archiveEntryProblems([version], '0.1')).toEqual(['no pages under src/content/docs/0.1/']);
+  });
+
+  test('rejects a patch with no version file for the slug', () => {
+    expect(archiveEntryProblems([add('src/content/docs/0.1/a.md')], '0.1')).toEqual([
+      'no version file src/content/versions/0.1.json',
+    ]);
+  });
+
+  test('rejects a version file that is not a new regular file', () => {
+    const entries = [
+      add('src/content/docs/0.1/a.md'),
+      { oldMode: '100644', newMode: '100644', status: 'M', path: 'src/content/versions/0.1.json' },
+    ];
+    expect(archiveEntryProblems(entries, '0.1')).toEqual([
+      'not a new file (M): src/content/versions/0.1.json',
+      'no version file src/content/versions/0.1.json',
     ]);
   });
 });

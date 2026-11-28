@@ -123,6 +123,14 @@ describe('apply-archive', () => {
       },
       'outside the 0.1 snapshot: src/content/docs/0.2/x.md',
     ],
+    [
+      'no version file',
+      (d: string) => {
+        snapshot(d);
+        rmSync(join(d, 'src/content/versions'), { recursive: true });
+      },
+      'no version file src/content/versions/0.1.json',
+    ],
   ])('refuses a patch with %s and changes nothing', (_name, change, problem) => {
     const dir = site();
     const tree = git(dir, 'write-tree');
