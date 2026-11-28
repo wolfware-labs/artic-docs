@@ -151,22 +151,6 @@ test.skipIf(process.platform === 'win32')('sync skips symlinked files and folder
   for (const file of written) expect(await readFile(file, 'utf8')).not.toContain(marker);
 });
 
-test.skipIf(process.platform === 'win32')('sync refuses a docs folder that is a symlink', async () => {
-  const outside = tempDir('artic-sync-outside-');
-  await cp(FIXTURE, outside, { recursive: true });
-  const clone = tempDir('artic-sync-clone-');
-  await symlink(outside, join(clone, 'docs'));
-
-  const tmp = tempDir('artic-sync-');
-  await expect(syncContributorDocs({ sourceDir: join(clone, 'docs'), outDir: tmp })).rejects.toThrow(/not a folder/);
-  expect(await readdir(tmp)).toEqual([]);
-});
-
-test('sync refuses a docs folder that does not exist', async () => {
-  const tmp = tempDir('artic-sync-');
-  await expect(syncContributorDocs({ sourceDir: join(tmp, 'missing'), outDir: tmp })).rejects.toThrow(/not a folder/);
-});
-
 test('sync replaces the pages the out dir held', async () => {
   const tmp = tempDir('artic-sync-');
   await mkdir(join(tmp, 'spec'), { recursive: true });
@@ -179,7 +163,7 @@ test.skipIf(process.platform === 'win32').each([
   ['missing', async (_clone: string) => {}],
   ['a symlink', async (clone: string) => symlink(FIXTURE, join(clone, 'docs'))],
   ['a file', async (clone: string) => writeFile(join(clone, 'docs'), 'not a folder\n')],
-])('sync keeps the out dir when the docs folder is %s', async (_name, make) => {
+])('sync refuses a docs folder that is %s and keeps the out dir', async (_name, make) => {
   const clone = tempDir('artic-sync-clone-');
   await make(clone);
   const tmp = tempDir('artic-sync-');

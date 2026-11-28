@@ -31,8 +31,6 @@ export function archiveEntryProblems(entries, slug) {
     }
   }
   if (!entries.some((e) => e.path.startsWith(docs))) problems.push(`no pages under ${docs}`);
-  if (!entries.some((e) => e.path === versionFile && e.status === 'A' && e.newMode === '100644')) {
-    problems.push(`no version file ${versionFile}`);
-  }
+  if (!entries.some((e) => e.path === versionFile)) problems.push(`no version file ${versionFile}`);
   return problems;
 }

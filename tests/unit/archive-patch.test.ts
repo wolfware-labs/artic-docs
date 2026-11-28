@@ -91,9 +91,6 @@ describe('archiveEntryProblems', () => {
       add('src/content/docs/0.1/a.md'),
       { oldMode: '100644', newMode: '100644', status: 'M', path: 'src/content/versions/0.1.json' },
     ];
-    expect(archiveEntryProblems(entries, '0.1')).toEqual([
-      'not a new file (M): src/content/versions/0.1.json',
-      'no version file src/content/versions/0.1.json',
-    ]);
+    expect(archiveEntryProblems(entries, '0.1')).toEqual(['not a new file (M): src/content/versions/0.1.json']);
   });
 });
