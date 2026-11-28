@@ -167,6 +167,27 @@ test('sync refuses a docs folder that does not exist', async () => {
   await expect(syncContributorDocs({ sourceDir: join(tmp, 'missing'), outDir: tmp })).rejects.toThrow(/not a folder/);
 });
 
+test('sync replaces the pages the out dir held', async () => {
+  const tmp = tempDir('artic-sync-');
+  await mkdir(join(tmp, 'spec'), { recursive: true });
+  await writeFile(join(tmp, 'spec/removed-upstream.md'), 'stale\n');
+  await syncContributorDocs({ sourceDir: FIXTURE, outDir: tmp });
+  expect((await readdir(join(tmp, 'spec'))).sort()).toEqual(['technical-spec.md']);
+});
+
+test.skipIf(process.platform === 'win32').each([
+  ['missing', async (_clone: string) => {}],
+  ['a symlink', async (clone: string) => symlink(FIXTURE, join(clone, 'docs'))],
+  ['a file', async (clone: string) => writeFile(join(clone, 'docs'), 'not a folder\n')],
+])('sync keeps the out dir when the docs folder is %s', async (_name, make) => {
+  const clone = tempDir('artic-sync-clone-');
+  await make(clone);
+  const tmp = tempDir('artic-sync-');
+  await writeFile(join(tmp, 'architecture.md'), 'kept\n');
+  await expect(syncContributorDocs({ sourceDir: join(clone, 'docs'), outDir: tmp })).rejects.toThrow(/not a folder/);
+  expect(await readFile(join(tmp, 'architecture.md'), 'utf8')).toBe('kept\n');
+});
+
 test('written files carry quoted frontmatter titles', async () => {
   const tmp = tempDir('artic-sync-');
   await syncContributorDocs({ sourceDir: FIXTURE, outDir: tmp });

@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
@@ -118,10 +118,13 @@ async function walk(dir, base = '') {
   return found;
 }
 
+// Replaces what `outDir` held with the published pages of `sourceDir`. The
+// source is checked first, so a bad one leaves the pages of the last sync.
 export async function syncContributorDocs({ sourceDir, outDir }) {
   // lstat, so a docs folder that is itself a symlink is refused like the ones inside it.
   const stats = await lstat(sourceDir).catch(() => null);
   if (!stats?.isDirectory()) throw new Error(`Framework docs at ${sourceDir} are missing or not a folder`);
+  await rm(outDir, { recursive: true, force: true });
   const written = [];
   for (const relPath of (await walk(sourceDir)).filter(isPublished).sort()) {
     const { title, body } = transformDoc(await readFile(join(sourceDir, relPath), 'utf8'), relPath);

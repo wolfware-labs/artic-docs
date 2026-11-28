@@ -20,6 +20,5 @@ async function resolveSourceDir() {
 }
 
 const sourceDir = await resolveSourceDir();
-await rm(outDir, { recursive: true, force: true });
 const written = await syncContributorDocs({ sourceDir, outDir });
 console.log(`contributor docs: wrote ${written.length} pages from ${sourceDir}`);
