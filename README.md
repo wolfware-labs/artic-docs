@@ -63,7 +63,8 @@ and logs a warning.
 When a framework release ships, archive the current docs under its version:
 
 ```sh
-node scripts/archive-version.mjs <frameworkVersion>
+version=1.2.3   # the framework release; v1.2.3 works too
+node scripts/archive-version.mjs "$version"
 ```
 
 The script adds a major.minor slug to `versions.json` and runs `pnpm build`, which makes
