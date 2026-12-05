@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import snapshot from '../../src/data/roadmap.snapshot.json';
 import {
+  currentRelease,
   issueCount,
   loadRoadmap,
   milestoneStatus,
@@ -25,20 +26,28 @@ const search = (total: unknown, incomplete: unknown = false): Answer => ({
   body: { total_count: total, incomplete_results: incomplete, items: [] },
 });
 
+type Searches = Record<string, Answer>;
+
 /**
- * A fetch stub that answers the milestones URL and the two release searches. Each answer
- * can be overridden; an Error makes that request reject.
+ * A fetch stub that answers the milestones URL and the label searches, keyed by
+ * `<label> <state>` ("release:0.1 open"). Each answer can be overridden; an Error makes
+ * that request reject, and a search no answer covers fails the test.
  */
-function router(over: { milestones?: Answer; open?: Answer; closed?: Answer } = {}) {
-  const answers = {
-    milestones: over.milestones ?? { body: milestoneBody },
-    open: over.open ?? search(60),
-    closed: over.closed ?? search(66),
+function router(over: { milestones?: Answer; searches?: Searches } = {}) {
+  const searches: Searches = {
+    'release:0.1 open': search(60),
+    'release:0.1 closed': search(66),
+    ...over.searches,
   };
   return vi.fn(async (url: string, _init?: RequestInit) => {
-    const q = url === MILESTONES_URL ? '' : (new URL(url).searchParams.get('q') ?? '');
-    const key = url === MILESTONES_URL ? 'milestones' : q.includes('is:open') ? 'open' : 'closed';
-    const a = answers[key];
+    let a: Answer | undefined;
+    if (url === MILESTONES_URL) a = over.milestones ?? { body: milestoneBody };
+    else {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      const m = /label:"([^"]+)" is:(open|closed)$/.exec(q);
+      a = m ? searches[`${m[1]} ${m[2]}`] : undefined;
+      if (!a) throw new Error(`unexpected search ${q}`);
+    }
     if (a instanceof Error) throw a;
     const text = typeof a.body === 'string' ? a.body : JSON.stringify(a.body);
     return new Response(text, { status: a.status ?? 200 });
@@ -97,15 +106,44 @@ describe('issueCount', () => {
 });
 
 describe('releaseCount', () => {
-  it.each(['open', 'closed'] as const)('searches the %s issues of the 0.1 label, one per page', async (state) => {
+  it.each(['open', 'closed'] as const)('searches the %s issues of a release label, one per page', async (state) => {
     const get = vi.fn(async (_url: string): Promise<unknown> => ({ total_count: 7, incomplete_results: false }));
-    expect(await releaseCount(state, get)).toBe(7);
+    expect(await releaseCount('0.2', state, get)).toBe(7);
     const url = new URL(get.mock.calls[0][0]);
     expect(url.origin + url.pathname).toBe('https://api.github.com/search/issues');
     expect(url.searchParams.get('q')).toBe(
-      `repo:wolfware-labs/artic is:issue label:"release:0.1" is:${state}`,
+      `repo:wolfware-labs/artic is:issue label:"release:0.2" is:${state}`,
     );
     expect(url.searchParams.get('per_page')).toBe('1');
+  });
+});
+
+describe('currentRelease', () => {
+  const counts = (table: Record<string, [number, number]>) =>
+    vi.fn(async (release: string, state: 'open' | 'closed') => {
+      const row = table[release];
+      if (!row) throw new Error(`no counts for ${release}`);
+      return state === 'open' ? row[0] : row[1];
+    });
+
+  it('is 0.1 while 0.1 has open issues', async () => {
+    const count = counts({ '0.1': [60, 66] });
+    expect(await currentRelease(['0.1', '0.2'], count)).toEqual({ release: '0.1', open: 60, closed: 66 });
+  });
+
+  it('moves to 0.2 once every 0.1 issue is closed', async () => {
+    const count = counts({ '0.1': [0, 126], '0.2': [9, 0] });
+    expect(await currentRelease(['0.1', '0.2', '0.3'], count)).toEqual({ release: '0.2', open: 9, closed: 0 });
+  });
+
+  it('skips a release with no issues at all', async () => {
+    const count = counts({ '0.1': [0, 126], '0.2': [0, 0], '0.3': [5, 2] });
+    expect(await currentRelease(['0.1', '0.2', '0.3'], count)).toEqual({ release: '0.3', open: 5, closed: 2 });
+  });
+
+  it('stays on the last release when every issue is closed', async () => {
+    const count = counts({ '0.1': [0, 126], '0.2': [0, 9] });
+    expect(await currentRelease(['0.1', '0.2'], count)).toEqual({ release: '0.2', open: 0, closed: 9 });
   });
 });
 
@@ -113,10 +151,15 @@ describe('parseSnapshot', () => {
   it('accepts the committed snapshot', () => {
     expect(parseSnapshot(snapshot).milestones.length).toBeGreaterThan(0);
   });
-  it('names the file and the field when the release counts are missing', () => {
+  it('names the file and the field when the current release is missing', () => {
     expect(() => parseSnapshot({ milestones: snapshot.milestones })).toThrow(
-      /src\/data\/roadmap\.snapshot\.json.*release/,
+      /src\/data\/roadmap\.snapshot\.json.*current/,
     );
+  });
+  it('names the field when the current release is not a release', () => {
+    expect(() =>
+      parseSnapshot({ ...snapshot, current: { release: 'next', open: 1, closed: 1 } }),
+    ).toThrow(/src\/data\/roadmap\.snapshot\.json.*current\.release/);
   });
   it('names the file and the item when a milestone is malformed', () => {
     const bad = {
@@ -136,17 +179,32 @@ describe('loadRoadmap', () => {
     body: [{ number: 1, title: 'A', html_url: 'https://x/1', open_issues: 0, closed_issues: 1, ...m }],
   });
 
+  const withM5: Answer = {
+    body: [
+      ...milestoneBody,
+      { number: 3, title: 'M5 C', html_url: 'https://x/3', open_issues: 9, closed_issues: 0 },
+    ],
+  };
+  const open = (a: Answer) => ({ searches: { 'release:0.1 open': a } });
+  const closed = (a: Answer) => ({ searches: { 'release:0.1 closed': a } });
   const fallbacks: [string, Parameters<typeof router>[0]][] = [
-    ['the search call rejects', { open: new Error('offline') }],
-    ['the search answers 403', { closed: { body: { message: 'rate limited' }, status: 403 } }],
-    ['the search answers 422', { open: { body: { message: 'bad query' }, status: 422 } }],
-    ['total_count is missing', { open: { body: { incomplete_results: false } } }],
-    ['total_count is negative', { open: search(-1) }],
-    ['total_count is fractional', { closed: search(1.5) }],
-    ['total_count is a string', { closed: search('66') }],
-    ['incomplete_results is true', { open: search(60, true) }],
-    ['incomplete_results is missing', { open: { body: { total_count: 60 } } }],
-    ['the search answers HTML', { open: { body: '<html>' } }],
+    ['the search call rejects', open(new Error('offline'))],
+    ['the search answers 403', closed({ body: { message: 'rate limited' }, status: 403 })],
+    ['the search answers 422', open({ body: { message: 'bad query' }, status: 422 })],
+    ['total_count is missing', open({ body: { incomplete_results: false } })],
+    ['total_count is negative', open(search(-1))],
+    ['total_count is fractional', closed(search(1.5))],
+    ['total_count is a string', closed(search('66'))],
+    ['incomplete_results is true', open(search(60, true))],
+    ['incomplete_results is missing', open({ body: { total_count: 60 } })],
+    ['the search answers HTML', open({ body: '<html>' })],
+    [
+      'a later release search fails after 0.1 is all closed',
+      {
+        milestones: withM5,
+        searches: { 'release:0.1 open': search(0), 'release:0.2 open': new Error('offline') },
+      },
+    ],
     ['the milestones call fails while both searches succeed', { milestones: new Error('offline') }],
     ['the milestones answer 403', { milestones: { body: { message: 'rate limited' }, status: 403 } }],
     ['the milestones list is empty', { milestones: { body: [] } }],
@@ -169,12 +227,28 @@ describe('loadRoadmap', () => {
         { number: 1, title: 'M0 A', url: 'https://x/1', open: 0, closed: 5 },
         { number: 2, title: 'M1 B', url: 'https://x/2', open: 1, closed: 2 },
       ],
-      release: { open: 60, closed: 66 },
+      current: { release: '0.1', open: 60, closed: 66 },
     });
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('sends the token as a bearer header on all three requests', async () => {
+  it('counts the next release once 0.1 is all closed', async () => {
+    warn.mockClear();
+    const f = router({
+      milestones: withM5,
+      searches: {
+        'release:0.1 open': search(0),
+        'release:0.1 closed': search(126),
+        'release:0.2 open': search(9),
+        'release:0.2 closed': search(0),
+      },
+    });
+    const got = await loadRoadmap({ fetch: f as never, token: '' });
+    expect(got.current).toEqual({ release: '0.2', open: 9, closed: 0 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('sends the token as a bearer header on every request', async () => {
     const f = router();
     await loadRoadmap({ fetch: f as never, token: 'abc' });
     expect(f).toHaveBeenCalledTimes(3);
@@ -214,35 +288,63 @@ describe('roadmapView', () => {
     ms(11, 'M8 Web', 0, 0),
   ];
   const notes = { 1: 'Signals', 10: 'Themes' };
-  const release = { open: 60, closed: 66 };
+  const current = { release: '0.1', open: 60, closed: 66 };
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
   it('puts M0 to M4 on the track and M5 to M10 after it, in code order', () => {
-    const v = roadmapView({ milestones: tracker, release }, notes);
+    const v = roadmapView({ milestones: tracker, current }, notes);
     expect(v.track.map((m) => m.code)).toEqual(['M0', 'M1', 'M2', 'M3', 'M4']);
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
     expect(v.after.map((m) => m.release)).toEqual(['0.2', '0.3', '0.4', '0.5', '0.6', '0.7']);
   });
 
   it('takes the 0.1 figures from the label counts, not the track', () => {
-    const v = roadmapView({ milestones: tracker, release }, notes);
-    expect(v.release).toEqual({ closed: 66, total: 126, percent: 52 });
+    const v = roadmapView({ milestones: tracker, current }, notes);
+    expect(v.current).toEqual({ release: '0.1', closed: 66, total: 126, percent: 52 });
+  });
+
+  it('tracks the milestones of the current release once 0.1 has shipped', () => {
+    const later = tracker.map((m) =>
+      m.number === 3 ? { ...m, open: 0, closed: 19 } : m.number === 10 ? { ...m, open: 4, closed: 5 } : m,
+    );
+    const v = roadmapView({ milestones: later, current: { release: '0.2', open: 4, closed: 5 } }, notes);
+    expect(v.current).toEqual({ release: '0.2', closed: 5, total: 9, percent: 55 });
+    expect(v.track.map((m) => m.code)).toEqual(['M5']);
+    expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
+  });
+
+  it('gives each card after 0.1 its state', () => {
+    const later = tracker.map((m) =>
+      m.number === 10 ? { ...m, open: 0, closed: 9 } : m.number === 6 ? { ...m, open: 11, closed: 7 } : m,
+    );
+    const v = roadmapView({ milestones: later, current }, notes);
+    expect(v.after.slice(0, 3).map((m) => [m.code, m.status])).toEqual([
+      ['M5', 'done'],
+      ['M6', 'in-progress'],
+      ['M7', 'planned'],
+    ]);
   });
 
   it('rounds the percent down', () => {
-    const v = roadmapView({ milestones: tracker, release: { open: 1, closed: 125 } }, notes);
-    expect(v.release.percent).toBe(99);
+    const v = roadmapView(
+      { milestones: tracker, current: { release: '0.1', open: 1, closed: 125 } },
+      notes,
+    );
+    expect(v.current.percent).toBe(99);
   });
 
   it('gives 0 percent when there are no issues', () => {
-    const v = roadmapView({ milestones: tracker, release: { open: 0, closed: 0 } }, notes);
-    expect(v.release).toEqual({ closed: 0, total: 0, percent: 0 });
+    const v = roadmapView(
+      { milestones: tracker, current: { release: '0.1', open: 0, closed: 0 } },
+      notes,
+    );
+    expect(v.current).toEqual({ release: '0.1', closed: 0, total: 0, percent: 0 });
     const web = v.after.find((m) => m.code === 'M8');
     expect(web).toMatchObject({ total: 0, percent: 0 });
   });
 
   it('carries status, percent, release and note on each item', () => {
-    const v = roadmapView({ milestones: tracker, release }, notes);
+    const v = roadmapView({ milestones: tracker, current }, notes);
     expect(v.track[0]).toMatchObject({
       status: 'done',
       percent: 100,
@@ -256,14 +358,14 @@ describe('roadmapView', () => {
 
   it('leaves out a milestone with no code and names it in one warning', () => {
     warn.mockClear();
-    const v = roadmapView({ milestones: [...tracker, ms(12, 'Backlog', 3, 0)], release }, notes);
+    const v = roadmapView({ milestones: [...tracker, ms(12, 'Backlog', 3, 0)], current }, notes);
     expect([...v.track, ...v.after].map((m) => m.number)).not.toContain(12);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('Backlog');
   });
 
   it('shows two milestones with one code, by GitHub number', () => {
-    const v = roadmapView({ milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], release }, notes);
+    const v = roadmapView({ milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], current }, notes);
     expect(v.after.filter((m) => m.code === 'M5').map((m) => m.number)).toEqual([10, 12]);
   });
 });

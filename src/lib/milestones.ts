@@ -11,14 +11,14 @@ export type Milestone = {
 
 export type MilestoneStatus = 'done' | 'in-progress' | 'planned';
 
-/** Open and closed issue counts of the 0.1 release label. */
-export type ReleaseCounts = { open: number; closed: number };
+/** A release ("0.2") with the open and closed counts of its label. */
+export type ReleaseCounts = { release: string; open: number; closed: number };
 
 /** What one build reads from GitHub, or from the committed snapshot. */
-export type Roadmap = { milestones: Milestone[]; release: ReleaseCounts };
+export type Roadmap = { milestones: Milestone[]; current: ReleaseCounts };
 
-/** The label every 0.1 issue carries; the 0.1 card counts it. */
-export const RELEASE_LABEL = 'release:0.1';
+/** The label every issue of a release carries: `release:0.1`, `release:0.2`. */
+export const releaseLabel = (release: string) => `release:${release}`;
 
 /** The last milestone code on the 0.1 track: M0 to M4. */
 export const MVP_LAST_CODE = 4;
@@ -104,18 +104,19 @@ export function parseSnapshot(raw: unknown): Roadmap {
     );
   };
   if (typeof raw !== 'object' || raw === null) return fail('the top-level object');
-  const { milestones, release } = raw as Record<string, unknown>;
+  const { milestones, current } = raw as Record<string, unknown>;
   if (!Array.isArray(milestones) || milestones.length === 0) return fail('milestones');
   milestones.forEach((m, i) => {
     if (!isMilestone(m)) fail(`milestones[${i}]`);
   });
-  if (typeof release !== 'object' || release === null) return fail('release');
-  const { open, closed } = release as Record<string, unknown>;
-  if (!isCount(open)) return fail('release.open');
-  if (!isCount(closed)) return fail('release.closed');
+  if (typeof current !== 'object' || current === null) return fail('current');
+  const { release, open, closed } = current as Record<string, unknown>;
+  if (typeof release !== 'string' || !/^\d+\.\d+$/.test(release)) return fail('current.release');
+  if (!isCount(open)) return fail('current.open');
+  if (!isCount(closed)) return fail('current.closed');
   return {
     milestones: [...(milestones as Milestone[])].sort((a, b) => a.number - b.number),
-    release: { open, closed },
+    current: { release, open, closed },
   };
 }
 
@@ -123,18 +124,50 @@ const fallback = parseSnapshot(snapshot);
 
 type GetJson = (url: string) => Promise<unknown>;
 
-/** The count of 0.1 issues in one state, from the search API's `total_count`. */
-export async function releaseCount(state: 'open' | 'closed', get: GetJson): Promise<number> {
+type State = 'open' | 'closed';
+
+/** The count of a release's issues in one state, from the search API's `total_count`. */
+export async function releaseCount(release: string, state: State, get: GetJson): Promise<number> {
+  const label = releaseLabel(release);
   const params = new URLSearchParams({
-    q: `repo:${REPO} is:issue label:"${RELEASE_LABEL}" is:${state}`,
+    q: `repo:${REPO} is:issue label:"${label}" is:${state}`,
     per_page: '1',
   });
   const body = await get(`${SEARCH}?${params}`);
-  if (typeof body !== 'object' || body === null) throw new Error(`${state} search: not an object`);
+  const what = `${label} ${state} search`;
+  if (typeof body !== 'object' || body === null) throw new Error(`${what}: not an object`);
   const { total_count, incomplete_results } = body as Record<string, unknown>;
-  if (incomplete_results !== false) throw new Error(`${state} search: results may be incomplete`);
-  if (!isCount(total_count)) throw new Error(`${state} search: bad total_count`);
+  if (incomplete_results !== false) throw new Error(`${what}: results may be incomplete`);
+  if (!isCount(total_count)) throw new Error(`${what}: bad total_count`);
   return total_count;
+}
+
+/**
+ * The release the big card tracks: the earliest of `releases` (in order) whose label still
+ * has open issues, or the last one once every issue is closed. Asks one release at a time,
+ * so a build sends two searches while 0.1 is open.
+ */
+export async function currentRelease(
+  releases: string[],
+  count: (release: string, state: State) => Promise<number>,
+): Promise<ReleaseCounts> {
+  if (releases.length === 0) throw new Error('no release to track');
+  for (const [i, release] of releases.entries()) {
+    const open = await count(release, 'open');
+    if (open > 0 || i === releases.length - 1) {
+      return { release, open, closed: await count(release, 'closed') };
+    }
+  }
+  throw new Error('unreachable');
+}
+
+/** The releases the coded milestones ship in, in code order, each once. */
+function releasesOf(milestones: Milestone[]): string[] {
+  const codes = milestones
+    .map((m) => parseTitle(m.title).n)
+    .filter((n): n is number => n !== undefined)
+    .sort((a, b) => a - b);
+  return [...new Set(codes.map(releaseOf))];
 }
 
 type Options = {
@@ -142,7 +175,7 @@ type Options = {
   token?: string | undefined;
 };
 
-/** Reads the milestones and the 0.1 counts from GitHub; throws on any surprise. */
+/** Reads the milestones and the current release's counts from GitHub; throws on any surprise. */
 export async function fetchRoadmap({
   fetch = globalThis.fetch,
   token = process.env.GITHUB_TOKEN,
@@ -158,11 +191,7 @@ export async function fetchRoadmap({
     const body: unknown = await res.json();
     return body;
   };
-  const [body, open, closed] = await Promise.all([
-    get(ENDPOINT),
-    releaseCount('open', get),
-    releaseCount('closed', get),
-  ]);
+  const body = await get(ENDPOINT);
   if (!Array.isArray(body) || body.length === 0 || !body.every(isApiMilestone)) {
     throw new Error('unexpected milestones response shape');
   }
@@ -175,7 +204,10 @@ export async function fetchRoadmap({
       closed: m.closed_issues,
     }))
     .sort((a, b) => a.number - b.number);
-  return { milestones, release: { open, closed } };
+  const current = await currentRelease(releasesOf(milestones), (release, state) =>
+    releaseCount(release, state, get),
+  );
+  return { milestones, current };
 }
 
 /**
@@ -208,16 +240,16 @@ export type RoadmapItem = Milestone & {
 };
 
 export type RoadmapView = {
-  release: { closed: number; total: number; percent: number };
-  /** M0 to MVP_LAST_CODE, in code order. */
+  current: { release: string; closed: number; total: number; percent: number };
+  /** The current release's milestones, in code order. */
   track: RoadmapItem[];
-  /** The milestones after 0.1, in code order. */
+  /** The milestones after 0.1, in code order, released ones included. */
   after: RoadmapItem[];
 };
 
 /** The view the roadmap section renders, in M-code order (not GitHub's numbering). */
 export function roadmapView(
-  { milestones, release }: Roadmap,
+  { milestones, current }: Roadmap,
   notes: Record<number, string> = milestoneNotes,
 ): RoadmapView {
   const items: RoadmapItem[] = [];
@@ -245,10 +277,15 @@ export function roadmapView(
     console.warn(`roadmap: left out milestones with no M-code: ${uncoded.join(', ')}`);
   }
   items.sort((a, b) => a.n - b.n || a.number - b.number);
-  const total = release.open + release.closed;
+  const total = current.open + current.closed;
   return {
-    release: { closed: release.closed, total, percent: percentOf(release.closed, total) },
-    track: items.filter((m) => m.n <= MVP_LAST_CODE),
+    current: {
+      release: current.release,
+      closed: current.closed,
+      total,
+      percent: percentOf(current.closed, total),
+    },
+    track: items.filter((m) => m.release === current.release),
     after: items.filter((m) => m.n > MVP_LAST_CODE),
   };
 }

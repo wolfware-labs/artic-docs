@@ -64,7 +64,8 @@
       "closed": 0
     }
   ],
-  "release": {
+  "current": {
+    "release": "0.1",
     "open": 77,
     "closed": 50
   }
