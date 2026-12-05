@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import snapshot from '../../src/data/roadmap.snapshot.json';
+import { milestoneNotes, mvpHighlights } from '../../src/data/milestone-notes';
 import {
   currentRelease,
   issueCount,
@@ -367,5 +368,44 @@ describe('roadmapView', () => {
   it('shows two milestones with one code, by GitHub number', () => {
     const v = roadmapView({ milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], current }, notes);
     expect(v.after.filter((m) => m.code === 'M5').map((m) => m.number)).toEqual([10, 12]);
+  });
+});
+
+describe('the committed snapshot', () => {
+  const data = parseSnapshot(snapshot);
+  const coded = data.milestones.map((m) => ({ ...m, ...parseTitle(m.title) }));
+
+  it('holds the milestones M0 to M10, once each', () => {
+    const codes = coded.map((m) => m.n).sort((a, b) => (a ?? -1) - (b ?? -1));
+    expect(codes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("counts as many issues for the current release as its milestones hold", () => {
+    const inRelease = coded.filter((m) => m.n !== undefined && releaseOf(m.n) === data.current.release);
+    const sum = inRelease.reduce((s, m) => s + m.open + m.closed, 0);
+    expect(data.current.open + data.current.closed).toBe(sum);
+  });
+
+  // The page has no placeholder for an empty milestone, so the site ships only once
+  // every milestone has issues.
+  it('has at least one issue in every milestone', () => {
+    const empty = data.milestones.filter((m) => m.open + m.closed === 0).map((m) => m.title);
+    expect(empty).toEqual([]);
+  });
+
+  it('has a note for every milestone', () => {
+    const missing = data.milestones.filter((m) => !milestoneNotes[m.number]?.trim()).map((m) => m.title);
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('mvpHighlights', () => {
+  it('lists four boxes, each with a title and a text', () => {
+    expect(mvpHighlights).toHaveLength(4);
+    expect(mvpHighlights[0].title).toBe('XAML: hot reload, then compile');
+    for (const h of mvpHighlights) {
+      expect(h.title.trim()).not.toBe('');
+      expect(h.text.trim()).not.toBe('');
+    }
   });
 });

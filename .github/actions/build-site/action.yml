@@ -5,7 +5,7 @@ inputs:
     description: Set to "false" to install only.
     default: "true"
   github-token:
-    description: Token for the roadmap milestones request.
+    description: Token for the roadmap's GitHub requests.
     default: ""
   docsearch-app-id:
     description: Value for PUBLIC_DOCSEARCH_APP_ID.

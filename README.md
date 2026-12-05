@@ -50,13 +50,13 @@ repo.
 | --- | --- |
 | `ARTIC_REPO_DIR` | Local checkout of wolfware-labs/artic to sync contributor docs from, instead of cloning. |
 | `ROADMAP_OFFLINE` | When set, the roadmap uses `src/data/roadmap.snapshot.json` instead of the GitHub API. |
-| `GITHUB_TOKEN` | Optional token for the milestones API call, to avoid the unauthenticated rate limit. |
+| `GITHUB_TOKEN` | Optional token for the roadmap's GitHub requests (milestones and issue search), to avoid the unauthenticated rate limit. |
 | `PUBLIC_DOCSEARCH_APP_ID`, `PUBLIC_DOCSEARCH_API_KEY`, `PUBLIC_DOCSEARCH_INDEX` | Algolia DocSearch. All three must be set to turn it on; otherwise the docs use Starlight's built-in search. |
 | `PUBLIC_MAILERLITE_ACTION` | MailerLite form endpoint. The newsletter signup only renders when this is set. |
 | `ARTIC_OUT_DIR` | Build output directory. Defaults to `dist`. |
 
-If the milestones API call fails or returns nothing, the build falls back to the snapshot
-and logs a warning.
+If any roadmap request fails or returns something unexpected, the build falls back to the
+whole snapshot and logs a warning.
 
 ## Archiving a docs version
 
@@ -97,14 +97,34 @@ There is no `latest` tag.
 
 ### Refreshing the roadmap
 
-The roadmap counts come from the GitHub milestones API when the site builds. The
-framework repo's `roadmap-refresh.yml` sends `roadmap-changed` when an issue in a
-milestone, or a milestone itself, changes. `deploy.yml` then runs as it does at night:
+The roadmap counts come from GitHub when the site builds: the milestones API, and the
+issue search for the open and closed issues of the current release's label
+(`release:0.1` until every 0.1 issue is closed, then `release:0.2`, and so on). The
+framework repo's `roadmap-refresh.yml` sends `roadmap-changed` when an issue's
+milestone or `release:*` label changes, or a milestone itself changes. `deploy.yml` then
+runs as it does at night:
 no release, and the image gets only its run-number tag. Each dispatch uses up a run
 number. Every run shares the `deploy` concurrency group, which keeps a burst of them
 to one running build and one queued. GitHub replaces the queued run with any newer
 one, so a dispatch that arrives while a push run waits cancels it: the site still
 gets main, but the release and the `site-<version>` tag wait for the next push.
+
+`src/data/roadmap.snapshot.json` is the fallback the build uses offline or when GitHub
+fails. Refresh it after the tracker changes: write the milestones and the current
+release's counts into it as `{ "milestones": [...], "current": { "release", "open",
+"closed" } }`.
+
+```sh
+gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \
+  --jq '[.[] | {number, title, url: .html_url, open: .open_issues, closed: .closed_issues}] | sort_by(.number)'
+gh api -X GET search/issues -f q='repo:wolfware-labs/artic is:issue is:open label:"release:0.1"' \
+  -f per_page=1 --jq .total_count
+gh api -X GET search/issues -f q='repo:wolfware-labs/artic is:issue is:closed label:"release:0.1"' \
+  -f per_page=1 --jq .total_count
+```
+
+The unit tests check the file: every milestone from M0 to M10 once, a note for each, and
+counts that match the current release's milestones.
 
 ### Archiving from a framework release
 
