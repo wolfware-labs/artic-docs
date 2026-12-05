@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { DEVICES, START_DEVICE, msUntilDevice, type Device } from '../../src/components/landing/hero-script';
+import {
+  DEVICE_LABEL,
+  DEVICES,
+  START_DEVICE,
+  msUntilDevice,
+  type Device,
+} from '../../src/components/landing/hero-script';
 import { expectNoHorizontalScroll } from './helpers';
 
 const device = '.hero .hd';
@@ -108,6 +114,42 @@ for (const width of [1920, 1600, 1536, 1366, 1280, 1120]) {
           return document.querySelector('.hero .hd-code')!.getBoundingClientRect().left - textRight;
         });
         expect(gap, `gap in the ${frame} frame`).toBeGreaterThanOrEqual(8);
+      }
+    });
+  });
+}
+
+for (const viewport of [
+  { width: 1600, height: 900 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`hero demo switch at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    // The thumb moves by --i alone, so a column width that differs between the thumb and
+    // the labels shows only at the later devices.
+    test('the thumb settles under the current label after each device', async ({ page }) => {
+      test.setTimeout(msUntilDevice('web') + msUntilDevice(START_DEVICE, 'web') + 20000);
+      await page.goto('/');
+      const thumb = page.locator('.hero .hd-thumb');
+      const on = page.locator('.hero .hd-switch .on');
+      const visits: [Device, Device | undefined][] = [
+        ...DEVICES.map((d, i): [Device, Device | undefined] => [d, DEVICES[i - 1]]),
+        [START_DEVICE, DEVICES[DEVICES.length - 1]],
+      ];
+      for (const [frame, from] of visits) {
+        const reached = until(frame, from);
+        await expect(page.locator(device)).toHaveAttribute('data-device', frame, reached);
+        await expect(on).toHaveText(DEVICE_LABEL[frame]);
+        await expect
+          .poll(
+            async () => {
+              const [t, o] = await Promise.all([thumb.boundingBox(), on.boundingBox()]);
+              return Math.abs(t!.x - o!.x);
+            },
+            { message: `thumb under ${frame}`, timeout: 2000 },
+          )
+          .toBeLessThanOrEqual(1);
       }
     });
   });
