@@ -73,7 +73,9 @@ const card = (c: Element) => ({
 /** Each heading level that comes more than one below the heading before it. */
 function skippedLevels(html: string): string[] {
   const levels = [...html.matchAll(/<h([1-6])\b/g)].map(([, n]) => Number(n));
-  return levels.flatMap((n, i) => (i > 0 && n > levels[i - 1] + 1 ? [`h${levels[i - 1]} to h${n}`] : []));
+  return levels.flatMap((n, i) =>
+    i > 0 && n > levels[i - 1] + 1 ? [`h${levels[i - 1]} to h${n}`] : [],
+  );
 }
 
 async function render(roadmap: Roadmap): Promise<string> {

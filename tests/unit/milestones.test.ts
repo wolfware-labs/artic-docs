@@ -376,7 +376,10 @@ describe('roadmapView', () => {
     const later = tracker.map((m) =>
       m.number === 3 ? { ...m, open: 0, closed: 19 } : m.number === 10 ? { ...m, open: 4, closed: 5 } : m,
     );
-    const v = roadmapView({ released: [], milestones: later, current: { release: '0.2', open: 4, closed: 5 } }, notes);
+    const v = roadmapView(
+      { released: [], milestones: later, current: { release: '0.2', open: 4, closed: 5 } },
+      notes,
+    );
     expect(v.current).toEqual({ release: '0.2', closed: 5, total: 9, percent: 55 });
     expect(v.track.map((m) => m.code)).toEqual(['M5']);
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
@@ -537,14 +540,16 @@ describe('roadmapView', () => {
 
   it('leaves out a milestone with no code and names it in one warning', () => {
     warn.mockClear();
-    const v = roadmapView({ released: [], milestones: [...tracker, ms(12, 'Backlog', 3, 0)], current }, notes);
+    const milestones = [...tracker, ms(12, 'Backlog', 3, 0)];
+    const v = roadmapView({ released: [], milestones, current }, notes);
     expect([...v.track, ...v.after].map((m) => m.number)).not.toContain(12);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('Backlog');
   });
 
   it('shows two milestones with one code, by GitHub number', () => {
-    const v = roadmapView({ released: [], milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], current }, notes);
+    const milestones = [ms(12, 'M5 Theme again', 1, 0), ...tracker];
+    const v = roadmapView({ released: [], milestones, current }, notes);
     expect(v.after.filter((m) => m.code === 'M5').map((m) => m.number)).toEqual([10, 12]);
   });
 });

@@ -454,7 +454,8 @@ function shippedReleases(
     });
   if (uncopied.length > 0) {
     console.warn(
-      `roadmap: shipped releases with no card copy, shown with their milestones' notes: ${uncopied.join(', ')}; add them to releaseNotes in src/data/milestone-notes.ts`,
+      `roadmap: shipped releases with no card copy, shown with their milestones' notes: ` +
+        `${uncopied.join(', ')}; add them to releaseNotes in src/data/milestone-notes.ts`,
     );
   }
   return shipped;

@@ -47,7 +47,7 @@ test.describe('roadmap', () => {
     await page.goto('/');
   });
 
-  test("the track lists the current release's milestones in order, each linking to its milestone", async ({ page }) => {
+  test("the track lists the current release's milestones, with links", async ({ page }) => {
     const items = page.locator('#roadmap .track [data-code]');
     await expect(items).toHaveCount(track.length);
     expect(await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
@@ -73,7 +73,8 @@ test.describe('roadmap', () => {
     await expect(page.locator('#roadmap h2')).toHaveText(`The road to artic ${release}.`);
     const lede = releaseCopy[release] ? `${releaseCopy[release].lede} ` : '';
     await expect(page.locator('#roadmap .one')).toHaveText(
-      `${lede}${release} is ${span}, every issue labelled release:${release}. The bars move as issues close.`,
+      `${lede}${release} is ${span}, every issue labelled release:${release}. ` +
+        'The bars move as issues close.',
     );
   });
 
@@ -105,14 +106,16 @@ test.describe('roadmap', () => {
     expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
       after.map((m) => `M${codeOf(m)}`),
     );
-    await expect(cards.locator('.tag')).toHaveText(after.map((m) => `${releaseOfCode(codeOf(m))} release`));
+    const tags = after.map((m) => `${releaseOfCode(codeOf(m))} release`);
+    await expect(cards.locator('.tag')).toHaveText(tags);
     for (const m of after) {
       const el = page.locator(`#roadmap .after [data-milestone="${m.number}"]`);
       await expect(el.locator('h4 a')).toHaveText(nameOf(m));
       await expect(el.locator('h4 a')).toHaveAttribute('href', m.url);
       await expect(el.locator('.state')).toHaveText(`M${codeOf(m)} · ${cardStateOf(m)}`);
       // A planned card shows its issue count alone; only a card in progress draws a bar.
-      const count = stateOf(m) === 'Planned' ? plural(total(m)) : `${m.closed} of ${plural(total(m))}`;
+      const count =
+        stateOf(m) === 'Planned' ? plural(total(m)) : `${m.closed} of ${plural(total(m))}`;
       await expect(el.locator('.cnt')).toHaveText(count);
       await expect(el.getByRole('img')).toHaveCount(stateOf(m) === 'In progress' ? 1 : 0);
     }
