@@ -1,0 +1,68 @@
+---
+import type { MilestoneStatus } from '../../lib/milestones';
+
+interface Props {
+  state: MilestoneStatus;
+  /** Width and height in px. */
+  size: number;
+  /** The pale, faceted look of a released card. */
+  ice?: boolean;
+}
+
+const { state, size, ice = false } = Astro.props;
+---
+
+<svg
+  class:list={['diamond', state, { ice }]}
+  width={size}
+  height={size}
+  viewBox="0 0 32 32"
+  aria-hidden="true"
+  focusable="false"
+>
+  <polygon class="body" points="16,1 31,16 16,31 1,16" />
+  {state === 'in-progress' && <polygon class="half" points="16,1 16,31 1,16" />}
+  {
+    ice && (
+      <>
+        <polyline class="facet" points="1,16 16,11 31,16 16,21 1,16" />
+        <line class="facet" x1="16" y1="1" x2="16" y2="31" />
+      </>
+    )
+  }
+</svg>
+
+<style>
+  .diamond {
+    flex: none;
+    overflow: visible;
+  }
+  .body {
+    stroke-width: 2;
+  }
+  .done .body {
+    fill: var(--teal);
+    stroke: var(--teal);
+  }
+  .in-progress .body {
+    fill: var(--bg);
+    stroke: var(--teal);
+  }
+  .half {
+    fill: var(--teal);
+  }
+  .planned .body {
+    fill: var(--bg);
+    stroke: var(--peri);
+    stroke-dasharray: 4 3;
+  }
+  .ice .body {
+    fill: var(--ice);
+    stroke: var(--ice);
+  }
+  .facet {
+    fill: none;
+    stroke: var(--ice-edge);
+    stroke-width: 1.5;
+  }
+</style>

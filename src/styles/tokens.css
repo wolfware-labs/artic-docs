@@ -21,6 +21,14 @@
   --paper: #0e2135;
   --grid: #1d3b58;
   --grid-major: #24496b;
+  /* The frozen look of a released milestone on the roadmap. */
+  --ice: #dff3f2;
+  --ice-line: #cfeeee;
+  --ice-edge: #7fb9c4;
+  --ice-panel: #16303f;
+  --ice-text: #b4cbd9;
+  /* A shade lighter than the design's #a9c3d3, which falls to 4.45:1 on the brightest ice. */
+  --ice-mute: #aec8d7;
 
   --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
   --font-body: 'Barlow', system-ui, sans-serif;

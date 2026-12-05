@@ -8,8 +8,9 @@ on:
   schedule:
     - cron: "23 6 * * *"
   workflow_dispatch:
-  # Sent by the framework repo when an issue in a milestone, or a milestone,
-  # changes, so the roadmap counts don't wait for the nightly build.
+  # Sent by the framework repo when an issue's milestone or release:* label
+  # changes, or a milestone changes, so the roadmap counts don't wait for the
+  # nightly build.
   repository_dispatch:
     types: [roadmap-changed]
 

@@ -1,0 +1,60 @@
+---
+// The frost over a released card: faceted ice with two sheen streaks, and a row of
+// icicles along the top edge. Decorative only; the card sets position and overflow.
+const facets = [
+  { points: '0,0 90,0 60,70 0,50', opacity: 0.1 },
+  { points: '90,0 200,0 150,60 60,70', opacity: 0.05 },
+  { points: '200,0 300,0 300,40 240,80 150,60', opacity: 0.12 },
+  { points: '0,50 60,70 40,150 0,170', opacity: 0.06 },
+  { points: '60,70 150,60 170,140 40,150', opacity: 0.03 },
+  { points: '150,60 240,80 230,150 170,140', opacity: 0.08 },
+  { points: '240,80 300,40 300,160 230,150', opacity: 0.05 },
+  { points: '0,170 40,150 170,140 230,150 300,160 300,200 0,200', opacity: 0.07 },
+];
+const sheens = [
+  { points: '172,0 204,0 84,200 52,200', opacity: 0.05 },
+  { points: '214,0 222,0 102,200 94,200', opacity: 0.06 },
+];
+// Icicles every 14 units across the 300-wide box, with lengths that vary.
+const lengths = [7, 12, 5, 9, 14, 6, 10, 4, 11, 8, 13, 5, 9, 7, 12, 6, 10, 4, 8, 11, 6];
+const icicles = lengths.map((h, i) => `M${3 + 14 * i},0 L${6 + 14 * i},${h} L${9 + 14 * i},0 Z`).join(' ');
+---
+
+<svg class="ice-facets" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  {facets.map((f) => <polygon class="facet" points={f.points} fill-opacity={f.opacity} />)}
+  {sheens.map((s) => <polygon class="sheen" points={s.points} fill-opacity={s.opacity} />)}
+</svg>
+<svg class="ice-icicles" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path d={icicles} />
+</svg>
+
+<style>
+  svg {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+  .ice-facets {
+    inset: 0;
+    height: 100%;
+  }
+  .facet {
+    fill: var(--ice);
+    stroke: var(--ice-line);
+    stroke-opacity: 0.22;
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  .sheen {
+    fill: white;
+  }
+  .ice-icicles {
+    top: 0;
+    height: 16px;
+  }
+  .ice-icicles path {
+    fill: var(--ice);
+    fill-opacity: 0.55;
+  }
+</style>

@@ -1,79 +1,116 @@
 ---
-import { loadMilestones, milestoneStatus, parseTitle } from '../../lib/milestones';
-import { milestoneNotes } from '../../data/milestone-notes';
+import Diamond from './Diamond.astro';
+import RoadmapCard from './RoadmapCard.astro';
+import {
+  STATUS_LABEL,
+  loadRoadmap,
+  progressCount,
+  releaseLabel,
+  roadmapView,
+  trackSpan,
+  type MilestoneStatus,
+} from '../../lib/milestones';
 
-const milestones = await loadMilestones();
-const firstPlanned = milestones.findIndex((m) => milestoneStatus(m) === 'planned');
-
-const items = milestones.map((m, i) => {
-  const status = milestoneStatus(m);
-  const total = m.open + m.closed;
-  const { code, name } = parseTitle(m.title);
-  const label =
-    status === 'done'
-      ? 'Done'
-      : status === 'in-progress'
-        ? 'In progress'
-        : i === firstPlanned
-          ? 'Next'
-          : 'Planned';
-  return {
-    ...m,
-    status,
-    code,
-    name,
-    label,
-    total,
-    percent: total === 0 ? 0 : Math.round((m.closed / total) * 100),
-    note: milestoneNotes[m.number] ?? '',
-  };
-});
-const doneShare = items.filter((m) => m.status === 'done').length;
+const { current, track, after, shipped, copy } = roadmapView(await loadRoadmap());
+const closedCopy = `${progressCount(current)} closed`;
+// One string, so no line break of the markup can drop the space before the label.
+const scope = `${current.release} is ${trackSpan(track)}, every issue labelled ${releaseLabel(current.release)}.`;
+const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
+// A release with no words gets a plain big card with no visible title; its h3 is for
+// screen readers, so the track's h4s still sit under one.
+const title = copy?.title ?? `artic ${current.release}`;
 ---
 
 <section id="roadmap" class="roadmap" aria-labelledby="roadmap-title">
   <div class="container">
-    <h2 id="roadmap-title">Where artic is today.</h2>
-    <p class="one">
-      artic is early. These are the milestones from the spec: what works now, what comes next, and what lands before 1.0.
-    </p>
+    <header class="head">
+      <div class="intro">
+        <p class="eyebrow">Roadmap</p>
+        <h2 id="roadmap-title">The road to artic {current.release}.</h2>
+        <p class="one">
+          {copy && `${copy.lede} `}{scope} The bars move as issues close.
+        </p>
+      </div>
+      <ul class="legend">
+        {
+          legend.map(([state, label]) => (
+            <li>
+              <Diamond state={state} size={14} />
+              {label}
+            </li>
+          ))
+        }
+      </ul>
+    </header>
 
-    <ol class="track" style={`--done: ${doneShare}`}>
+    <article class="release" aria-labelledby="release-title">
+      <div class="top">
+        <div class="what">
+          <p class="badge">
+            <span class="ver">{current.release}</span>
+            {copy && <span class="pill">{copy.pill}</span>}
+          </p>
+          <h3 id="release-title" class:list={[{ 'sr-only': !copy }]}>{title}</h3>
+          {copy && <p class="sub">{copy.subtitle}</p>}
+        </div>
+        <div class="progress">
+          <p class="figs">
+            <span class="pct">{current.percent}%</span>
+            <span class="closed">{closedCopy}</span>
+          </p>
+          <div class="bar big" role="img" aria-label={closedCopy}>
+            <i style={`--pct: ${current.percent}`}></i>
+          </div>
+        </div>
+      </div>
+
       {
-        items.map((m) => (
-          <li class={`m ${m.status}`} data-milestone={m.number} data-status={m.status}>
-            <div class="dot" aria-hidden="true">
-              <svg viewBox="0 0 32 32" focusable="false">
-                {m.status === 'done' && <polygon points="16,1 31,16 16,31 1,16" fill="#6cc3c0" />}
-                {m.status === 'in-progress' && (
-                  <>
-                    <polygon points="16,1 31,16 16,31 1,16" fill="#0f1b26" stroke="#6cc3c0" stroke-width="2" />
-                    <polygon points="16,1 16,31 1,16" fill="#6cc3c0" />
-                  </>
-                )}
-                {m.status === 'planned' && (
-                  <polygon points="16,1 31,16 16,31 1,16" fill="#0f1b26" stroke="#8fa8e8" stroke-dasharray="3 3" />
-                )}
-              </svg>
-              {m.code && <b class="code">{m.code}</b>}
-            </div>
-            <span class="state">{m.label}</span>
-            <h3>
-              <a class="ms" href={m.url}>{m.name}</a>
-            </h3>
-            {m.note && <p>{m.note}</p>}
-            {m.status === 'in-progress' && (
-              <>
-                <div class="bar" role="img" aria-label={`${m.closed} of ${m.total} issues closed`}>
-                  <i style={`width: ${m.percent}%`} />
-                </div>
-                <small class="cnt">{m.closed} of {m.total} issues</small>
-              </>
-            )}
-          </li>
-        ))
+        copy && (
+          <ul class="highlights">
+            {copy.highlights.map((h) => (
+              <li>
+                <b>{h.title}</b>
+                <span>{h.text}</span>
+              </li>
+            ))}
+          </ul>
+        )
       }
-    </ol>
+
+      <ol class="track" style={`--count: ${track.length}`}>
+        {
+          track.map((m) => (
+            <li class="m" data-milestone={m.number} data-code={m.code} data-status={m.status}>
+              <div class="mark" aria-hidden="true">
+                <Diamond state={m.status} size={32} />
+                <span class="rail" />
+              </div>
+              <span class="state">
+                {m.code} · {STATUS_LABEL[m.status]}
+              </span>
+              <h4>
+                <a class="ms" href={m.url}>
+                  {m.name}
+                </a>
+              </h4>
+              {m.note && <p>{m.note}</p>}
+              <div class="bar" role="img" aria-label={progressCount(m)}>
+                <i style={`--pct: ${m.percent}`} />
+              </div>
+              <small class="cnt">{progressCount(m)}</small>
+            </li>
+          ))
+        }
+      </ol>
+    </article>
+
+    <div class="after">
+      <h3>Every release on the way to 1.0</h3>
+      <ol class="cards">
+        {shipped.map((r) => <RoadmapCard data={{ 'data-release': r.release }} status="done" {...r} />)}
+        {after.map((m) => <RoadmapCard data={{ 'data-milestone': m.number }} {...m} />)}
+      </ol>
+    </div>
 
     <div class="follow">
       <div class="newsletter"><slot name="newsletter" /></div>
@@ -88,170 +125,383 @@ const doneShare = items.filter((m) => m.status === 'done').length;
 
 <style is:global>
   .roadmap {
+    /* Colours the design uses that have no site token. */
+    --card-edge: #2b5a5c;
+    --bar-bg: #24405a;
+    --rail: #2a4560;
+    --box: #12222f;
+
     padding: 88px 0 96px;
     border-top: 1px solid var(--edge);
   }
+  .roadmap .container {
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+
+  .roadmap .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 48px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .roadmap .intro {
+    flex: 1 1 32rem;
+    min-width: 0;
+  }
+  .roadmap .eyebrow {
+    margin: 0 0 10px;
+    font: 600 0.8125rem var(--font-body);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
   .roadmap h2 {
     margin: 0 0 14px;
-    font: 700 clamp(34px, 4.2vw, 52px) / 1.02 var(--font-display);
+    font: 700 clamp(2.125rem, 1.5rem + 2.2vw, 3.25rem) / 1.02 var(--font-display);
   }
   .roadmap .one {
-    margin: 0 0 56px;
-    max-width: 52ch;
-    font-size: 17px;
+    margin: 0;
+    max-width: 56ch;
+    font-size: 1.0625rem;
     line-height: 1.5;
     color: var(--mute);
   }
-
-  /* Stacked by default: a vertical rail with the diamonds on it. */
-  .roadmap .track {
-    list-style: none;
+  .roadmap .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
     margin: 0;
     padding: 0;
-    display: grid;
-    row-gap: 28px;
-    position: relative;
+    list-style: none;
+    font-size: 0.8125rem;
+    color: var(--mute);
   }
-  .roadmap .track::before {
-    content: '';
-    position: absolute;
-    left: 15px;
-    top: 16px;
-    bottom: 16px;
-    width: 2px;
-    background: #2a4560;
+  .roadmap .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* The current release. */
+  .roadmap .release {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 36px;
+    border: 1px solid var(--card-edge);
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  .roadmap .release .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 48px;
+    align-items: flex-start;
+  }
+  .roadmap .what {
+    flex: 1 1 27.5rem;
+    min-width: 0;
+  }
+  .roadmap .badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0 0 8px;
+  }
+  .roadmap .ver {
+    font: 700 4rem / 1 var(--font-display);
+    color: var(--teal);
+  }
+  .roadmap .pill {
+    padding: 4px 10px;
+    border: 1px solid var(--card-edge);
+    border-radius: 999px;
+    font: 600 0.9375rem var(--font-body);
+    color: var(--teal);
+  }
+  .roadmap .release h3 {
+    margin: 0 0 10px;
+    font: 600 1.625rem / 1.2 var(--font-body);
+  }
+  .roadmap .sub {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--mute);
+  }
+  .roadmap .progress {
+    flex: 0 1 21.25rem;
+    min-width: min(16.25rem, 100%);
+  }
+  .roadmap .figs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin: 0 0 10px;
+  }
+  .roadmap .pct {
+    font: 700 2.5rem / 1 var(--font-display);
+  }
+  .roadmap .closed {
+    font-size: 0.875rem;
+    color: var(--mute);
+  }
+  .roadmap .bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--bar-bg);
+  }
+  .roadmap .bar.big {
+    height: 8px;
+    border-radius: 4px;
+  }
+  .roadmap .bar i {
+    display: block;
+    width: calc(var(--pct) * 1%);
+    height: 100%;
+    background: var(--teal);
+  }
+  .roadmap .highlights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .roadmap .highlights li {
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--box);
+  }
+  .roadmap .highlights b {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.9375rem;
+  }
+  .roadmap .highlights span {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--mute);
+  }
+
+  /* The track: stacked on a vertical rail, one row from 1024px. */
+  .roadmap .track {
+    display: grid;
+    gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .roadmap .m {
     position: relative;
-    padding-left: 52px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     min-width: 0;
+    padding-left: 48px;
   }
-  .roadmap .dot {
+  .roadmap .mark {
     position: absolute;
-    left: 0;
     top: 0;
+    bottom: -28px;
+    left: 0;
     width: 32px;
-    height: 32px;
-    display: grid;
-    place-items: center;
-    z-index: 1;
   }
-  .roadmap .dot svg {
+  .roadmap .rail {
     position: absolute;
-    inset: 0;
+    top: 36px;
+    bottom: 4px;
+    left: 15px;
+    width: 2px;
+    background: var(--rail);
   }
-  .roadmap .code {
-    position: relative;
-    font: 600 12px var(--font-body);
+  .roadmap .m:last-child .rail {
+    display: none;
   }
-  .roadmap .done .code {
-    color: #0b1620;
+  .roadmap .m[data-status='done'] .rail {
+    background: var(--teal);
   }
-  .roadmap h3 {
-    margin: 0 0 6px;
-    font: 600 16px / 1.2 var(--font-body);
+  .roadmap .state {
+    font: 500 0.75rem var(--font-body);
+    color: var(--mute);
+  }
+  .roadmap [data-status='done'] .state {
+    color: var(--teal);
+  }
+  .roadmap [data-status='in-progress'] .state {
+    color: var(--line);
+  }
+  .roadmap [data-status='planned'] .state {
+    color: var(--peri);
+  }
+  .roadmap h4 {
+    margin: 0;
+    min-width: 0;
+    font: 600 1rem / 1.2 var(--font-body);
+    overflow-wrap: anywhere;
   }
   .roadmap .ms {
     color: inherit;
     text-decoration: none;
     background: linear-gradient(var(--teal), var(--teal)) 0 100% / 0 1px no-repeat;
-    transition: background-size 0.2s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .roadmap .ms {
+      transition: background-size 0.2s;
+    }
   }
   .roadmap .ms:hover,
   .roadmap .ms:focus-visible {
     background-size: 100% 1px;
   }
-  .roadmap .m p {
+  .roadmap .m p,
+  .roadmap .card p {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--mute);
   }
-  .roadmap .state {
-    display: block;
-    margin-bottom: 6px;
-    font: 500 12px var(--font-body);
-    color: var(--mute);
+  /* The note takes the slack, so the bars of a row line up. */
+  .roadmap .m p {
+    flex: 1;
   }
-  .roadmap .done .state {
-    color: var(--teal);
-  }
-  .roadmap .in-progress .state {
-    color: var(--line);
-  }
-  /* Planned milestones read dimmer. The diamond fades with opacity; the text uses
-     dimmer colors instead, so it keeps 4.5:1 on the page background. */
-  .roadmap .planned .dot {
-    opacity: 0.6;
-  }
-  .roadmap .planned h3 {
-    color: #8e9aa3;
-  }
-  .roadmap .planned .state,
-  .roadmap .planned p {
-    color: #71889b;
-  }
-  .roadmap .planned h3:focus-within,
-  .roadmap .planned h3:hover {
-    color: var(--line);
-  }
-  .roadmap .bar {
-    height: 4px;
-    margin-top: 12px;
-    max-width: 240px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: #24405a;
-  }
-  .roadmap .bar i {
-    display: block;
-    height: 100%;
-    background: var(--teal);
+  .roadmap .m .bar {
+    margin-top: 6px;
   }
   .roadmap .cnt {
-    display: block;
-    margin-top: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--mute);
   }
-
-  /* Wide: all nine on one horizontal track. */
-  @media (min-width: 1180px) {
+  @media (width >= 1024px) {
     .roadmap .track {
-      grid-template-columns: repeat(9, minmax(0, 1fr));
-      column-gap: 32px;
-      row-gap: 0;
-    }
-    .roadmap .track::before {
-      left: 0;
-      right: 0;
-      top: 15px;
-      bottom: auto;
-      width: auto;
-      height: 2px;
-      background: linear-gradient(90deg, var(--teal) 0 calc(100% * var(--done) / 9 - 16px), #2a4560 0);
+      grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+      gap: 24px 20px;
     }
     .roadmap .m {
-      padding-left: 0;
+      padding: 4px 0 0;
     }
-    .roadmap .dot {
-      position: relative;
-      margin-bottom: 18px;
+    .roadmap .mark {
+      position: static;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: auto;
     }
-    .roadmap .in-progress::after {
-      content: '';
-      position: absolute;
-      inset: -14px -12px -16px;
-      border: 1px solid #2b5a5c;
-      border-radius: 10px;
-      background: #6cc3c00a;
-      pointer-events: none;
+    .roadmap .rail,
+    .roadmap .m:last-child .rail {
+      position: static;
+      display: block;
+      flex: 1;
+      width: auto;
+      height: 2px;
     }
-    .roadmap h3 {
-      font-size: 15px;
-    }
-    .roadmap .bar {
-      max-width: none;
+  }
+
+  /* After the current release. */
+  .roadmap .after {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .roadmap .after > h3 {
+    margin: 0;
+    font: 700 2.125rem / 1.05 var(--font-display);
+  }
+  .roadmap .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18.75rem, 100%), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .roadmap .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    padding: 20px;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+  }
+  /* Content sits above the ice overlay of a released card. */
+  .roadmap .card > :not(svg) {
+    position: relative;
+  }
+  .roadmap .card .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .roadmap .card .state {
+    font-weight: 600;
+  }
+  .roadmap .card[data-status='in-progress'] .state {
+    color: var(--line);
+  }
+  .roadmap .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 4px 10px;
+    border: 1px solid var(--rail);
+    border-radius: 999px;
+    font: 700 1.125rem / 1 var(--font-display);
+    color: var(--line);
+  }
+  .roadmap .tag span {
+    font: 500 0.8125rem / 1 var(--font-body);
+    color: var(--mute);
+  }
+  .roadmap .card h4 {
+    font-size: 1.0625rem;
+  }
+  .roadmap .card p {
+    flex: 1;
+    line-height: 1.5;
+  }
+  .roadmap .card[data-status='in-progress'] {
+    border-color: var(--card-edge);
+    background: var(--panel);
+  }
+  .roadmap .card[data-status='in-progress'] .tag {
+    border-color: var(--card-edge);
+  }
+  .roadmap .card[data-status='done'] {
+    border-color: var(--ice-edge);
+    background: var(--ice-panel);
+    box-shadow:
+      inset 0 1px 0 rgb(223 243 242 / 0.35),
+      inset 0 0 24px rgb(159 216 214 / 0.1);
+  }
+  .roadmap .card[data-status='done'] .state {
+    color: var(--ice);
+  }
+  .roadmap .card[data-status='done'] .tag {
+    border-color: var(--ice-edge);
+  }
+  .roadmap .card[data-status='done'] p {
+    color: var(--ice-text);
+  }
+  .roadmap .card[data-status='done'] .cnt,
+  .roadmap .card[data-status='done'] .tag span {
+    color: var(--ice-mute);
+  }
+
+  @media (width < 600px) {
+    .roadmap .release {
+      padding: 24px 20px;
     }
   }
 
