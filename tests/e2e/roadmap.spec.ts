@@ -19,14 +19,21 @@ const snapshot = JSON.parse(readFileSync('src/data/roadmap.snapshot.json', 'utf8
   current: { release: string; open: number; closed: number };
 };
 const codeOf = (m: Milestone) => Number(/^M(\d+)\s/.exec(m.title)?.[1]);
+// M0 to M4 ship as 0.1, then each milestone is a minor release of its own.
+const releaseOfCode = (n: number) => (n <= 4 ? '0.1' : `0.${n - 3}`);
+const { release } = snapshot.current;
 const byCode = [...snapshot.milestones].sort((a, b) => codeOf(a) - codeOf(b));
-const track = byCode.filter((m) => codeOf(m) <= 4);
+const track = byCode.filter((m) => releaseOfCode(codeOf(m)) === release);
 const after = byCode.filter((m) => codeOf(m) > 4);
 const nameOf = (m: Milestone) => m.title.replace(/^M\d+\s+/, '');
 const total = (m: Milestone) => m.open + m.closed;
 const plural = (n: number) => `${n} ${n === 1 ? 'issue' : 'issues'}`;
 const stateOf = (m: Milestone) =>
   m.closed > 0 && m.open === 0 ? 'Done' : m.closed > 0 ? 'In progress' : 'Planned';
+// A grid card says a finished milestone has shipped.
+const cardStateOf = (m: Milestone) => (stateOf(m) === 'Done' ? 'Released' : stateOf(m));
+const [first, last] = [track[0], track[track.length - 1]].map(codeOf);
+const span = track.length === 1 ? `milestone M${first}` : `milestones M${first} to M${last}`;
 
 const columns = async (page: Page, selector: string) => {
   const tops = await page
@@ -40,20 +47,12 @@ test.describe('roadmap', () => {
     await page.goto('/');
   });
 
-  test('the snapshot the page shows tracks 0.1', () => {
-    expect(snapshot.current.release).toBe('0.1');
-  });
-
-  test('the track lists M0 to M4 in order, each linking to its milestone', async ({ page }) => {
+  test("the track lists the current release's milestones in order, each linking to its milestone", async ({ page }) => {
     const items = page.locator('#roadmap .track [data-code]');
-    await expect(items).toHaveCount(5);
-    expect(await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual([
-      'M0',
-      'M1',
-      'M2',
-      'M3',
-      'M4',
-    ]);
+    await expect(items).toHaveCount(track.length);
+    expect(await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
+      track.map((m) => `M${codeOf(m)}`),
+    );
     for (const m of track) {
       const el = page.locator(`#roadmap .track [data-milestone="${m.number}"]`);
       await expect(el.locator('h4 a')).toHaveText(nameOf(m));
@@ -64,18 +63,24 @@ test.describe('roadmap', () => {
     }
   });
 
-  test('the 0.1 card shows the label counts and the four highlights', async ({ page }) => {
+  test("the big card shows the current release's label counts", async ({ page }) => {
     const { open, closed } = snapshot.current;
     const card = page.locator('#roadmap .release');
-    await expect(card.locator('.ver')).toHaveText('0.1');
+    await expect(card.locator('.ver')).toHaveText(release);
     await expect(card.locator('.pct')).toHaveText(`${Math.floor((100 * closed) / (open + closed))}%`);
     await expect(card.locator('.closed')).toHaveText(`${closed} of ${open + closed} issues closed`);
     await expect(card.getByRole('img', { name: `${closed} of ${open + closed} issues closed` })).toBeVisible();
-    const copy = releaseCopy['0.1'];
-    await expect(page.locator('#roadmap h2')).toHaveText('The road to artic 0.1.');
+    await expect(page.locator('#roadmap h2')).toHaveText(`The road to artic ${release}.`);
+    const lede = releaseCopy[release] ? `${releaseCopy[release].lede} ` : '';
     await expect(page.locator('#roadmap .one')).toHaveText(
-      `${copy.lede} 0.1 is milestones M0 to M4, every issue labelled release:0.1. The bars move as issues close.`,
+      `${lede}${release} is ${span}, every issue labelled release:${release}. The bars move as issues close.`,
     );
+  });
+
+  test('the 0.1 card shows its words and the four highlights', async ({ page }) => {
+    test.skip(release !== '0.1', 'the snapshot has moved past 0.1');
+    const card = page.locator('#roadmap .release');
+    const copy = releaseCopy['0.1'];
     await expect(card.locator('.pill')).toHaveText('MVP · desktop');
     await expect(card.locator('h3')).toHaveText('Build and style a real desktop app in XAML and Rust.');
     await expect(card.locator('.sub')).toHaveText('Windows, macOS and Linux.');
@@ -95,28 +100,21 @@ test.describe('roadmap', () => {
   });
 
   test('lists M5 to M10 after 0.1, each tagged with its release', async ({ page }) => {
-    const cards = page.locator('#roadmap .after [data-code]');
+    const cards = page.locator('#roadmap .after [data-milestone]');
     await expect(cards).toHaveCount(after.length);
     expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
       after.map((m) => `M${codeOf(m)}`),
     );
-    await expect(cards.locator('.tag')).toHaveText([
-      '0.2 release',
-      '0.3 release',
-      '0.4 release',
-      '0.5 release',
-      '0.6 release',
-      '0.7 release',
-    ]);
+    await expect(cards.locator('.tag')).toHaveText(after.map((m) => `${releaseOfCode(codeOf(m))} release`));
     for (const m of after) {
       const el = page.locator(`#roadmap .after [data-milestone="${m.number}"]`);
       await expect(el.locator('h4 a')).toHaveText(nameOf(m));
       await expect(el.locator('h4 a')).toHaveAttribute('href', m.url);
-      // Every card after 0.1 is planned in this snapshot: no bar, the issue count alone.
-      expect(stateOf(m)).toBe('Planned');
-      await expect(el.locator('.state')).toHaveText(`M${codeOf(m)} · Planned`);
-      await expect(el.locator('.cnt')).toHaveText(plural(total(m)));
-      await expect(el.getByRole('img')).toHaveCount(0);
+      await expect(el.locator('.state')).toHaveText(`M${codeOf(m)} · ${cardStateOf(m)}`);
+      // A planned card shows its issue count alone; only a card in progress draws a bar.
+      const count = stateOf(m) === 'Planned' ? plural(total(m)) : `${m.closed} of ${plural(total(m))}`;
+      await expect(el.locator('.cnt')).toHaveText(count);
+      await expect(el.getByRole('img')).toHaveCount(stateOf(m) === 'In progress' ? 1 : 0);
     }
   });
 
