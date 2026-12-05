@@ -282,7 +282,10 @@ export type RoadmapView = {
   current: { release: string; closed: number; total: number; percent: number };
   /** The current release's milestones, in code order. */
   track: RoadmapItem[];
-  /** The milestones after 0.1, in code order, released ones included. */
+  /**
+   * The milestones after 0.1, in code order, released ones included, except those a
+   * shipped release card stands for.
+   */
   after: RoadmapItem[];
   /** Releases of several milestones that shipped before the current one, oldest first. */
   shipped: ShippedRelease[];
@@ -323,6 +326,9 @@ export function roadmapView(
   }
   items.sort((a, b) => a.n - b.n || a.number - b.number);
   const total = current.open + current.closed;
+  const shipped = shippedReleases(items, current.release, releases);
+  // A shipped release card stands for its milestones, so the grid does not repeat them.
+  const frozen = new Set(shipped.map((r) => r.release));
   return {
     current: {
       release: current.release,
@@ -331,9 +337,9 @@ export function roadmapView(
       percent: percentOf(current.closed, total),
     },
     track: items.filter((m) => m.release === current.release),
-    shipped: shippedReleases(items, current.release, releases),
+    shipped,
     copy: copies[current.release],
-    after: items.filter((m) => m.n > MVP_LAST_CODE),
+    after: items.filter((m) => m.n > MVP_LAST_CODE && !frozen.has(m.release)),
   };
 }
 
@@ -369,20 +375,24 @@ function shippedReleases(
 ): ShippedRelease[] {
   const groups = new Map<string, RoadmapItem[]>();
   for (const m of items) groups.set(m.release, [...(groups.get(m.release) ?? []), m]);
-  return [...groups]
+  const uncopied: string[] = [];
+  const shipped = [...groups]
     .filter(([release, ms]) => ms.length > 1 && releaseOrder(release, current) < 0)
     .sort(([a], [b]) => releaseOrder(a, b))
     .map(([release, ms]) => {
-      const copy = releases[release];
-      if (!copy) {
-        throw new Error(
-          `roadmap: release ${release} has shipped but has no card copy; add it to releaseNotes in src/data/milestone-notes.ts`,
-        );
-      }
+      // Live tracker data can ship a release before its words are written (a second
+      // milestone with a released code), and a GitHub change never fails a build. The
+      // unit tests hold the committed snapshot to having copy for each one.
+      const copy = releases[release] ?? {
+        name: `artic ${release}`,
+        text: ms.map((m) => m.note).filter(Boolean).join(' '),
+      };
+      if (!releases[release]) uncopied.push(release);
       const query = encodeURIComponent(`label:"${releaseLabel(release)}"`);
+      const [first, last] = [ms[0].code, ms[ms.length - 1].code];
       return {
         release,
-        code: `${ms[0].code}\u2013${ms[ms.length - 1].code}`,
+        code: first === last ? first : `${first}\u2013${last}`,
         name: copy.name,
         note: copy.text,
         closed: ms.reduce((n, m) => n + m.closed, 0),
@@ -390,4 +400,10 @@ function shippedReleases(
         url: `${REPOSITORY}/issues?q=${query}`,
       };
     });
+  if (uncopied.length > 0) {
+    console.warn(
+      `roadmap: shipped releases with no card copy, shown with their milestones' notes: ${uncopied.join(', ')}; add them to releaseNotes in src/data/milestone-notes.ts`,
+    );
+  }
+  return shipped;
 }

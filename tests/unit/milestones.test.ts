@@ -376,6 +376,30 @@ describe('roadmapView', () => {
     ]);
   });
 
+  // The tracker can grow a second milestone with a released code; the build must not fail
+  // on it while its release has no card copy yet.
+  it('names a shipped release with no card copy after its version and warns once', () => {
+    warn.mockClear();
+    const later = [...tracker, ms(12, 'M5 Theme extras', 0, 2)].map((m) =>
+      parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
+    );
+    const v = roadmapView(
+      { milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      { ...notes, 12: 'Extras' },
+      { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
+    );
+    expect(v.shipped.map((r) => r.release)).toEqual(['0.1', '0.2']);
+    expect(v.shipped[1]).toMatchObject({
+      code: 'M5',
+      name: 'artic 0.2',
+      note: 'Themes Extras',
+    });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toMatch(/0\.2.*releaseNotes/);
+    // The shipped card stands for both M5 milestones; the grid does not repeat them.
+    expect(v.after.map((m) => m.code)).toEqual(['M6', 'M7', 'M8', 'M9', 'M10']);
+  });
+
   it('keeps a shipped single-milestone release as its own card', () => {
     const later = tracker.map((m) =>
       parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
