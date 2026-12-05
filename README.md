@@ -99,10 +99,11 @@ There is no `latest` tag.
 
 The roadmap counts come from GitHub when the site builds: the milestones API, and the
 issue search for the open and closed issues of the current release's label
-(`release:0.1` until every 0.1 issue is closed, then `release:0.2`, and so on). The
-framework repo's `roadmap-refresh.yml` sends `roadmap-changed` when an issue's
-milestone or `release:*` label changes, or a milestone itself changes. `deploy.yml` then
-runs as it does at night:
+(`release:0.1` until every 0.1 issue is closed, then `release:0.2`, and so on). Once a
+release of several milestones has shipped, the build also reads its label's closed
+count, which its card in the grid shows. The framework repo's `roadmap-refresh.yml`
+sends `roadmap-changed` when an issue's milestone or `release:*` label changes, or a
+milestone itself changes. `deploy.yml` then runs as it does at night:
 no release, and the image gets only its run-number tag. Each dispatch uses up a run
 number. Every run shares the `deploy` concurrency group, which keeps a burst of them
 to one running build and one queued. GitHub replaces the queued run with any newer
@@ -110,9 +111,11 @@ one, so a dispatch that arrives while a push run waits cancels it: the site stil
 gets main, but the release and the `site-<version>` tag wait for the next push.
 
 `src/data/roadmap.snapshot.json` is the fallback the build uses offline or when GitHub
-fails. Refresh it after the tracker changes: write the milestones and the current
-release's counts into it as `{ "milestones": [...], "current": { "release", "open",
-"closed" } }`.
+fails. Refresh it after the tracker changes: write the milestones, the current
+release's counts and the label counts of each shipped release of several milestones
+into it as `{ "milestones": [...], "current": { "release", "open", "closed" },
+"released": [{ "release", "open": 0, "closed" }] }`. While 0.1 is current, `released`
+is `[]`; the same closed search gives the counts once it has shipped.
 
 ```sh
 gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \

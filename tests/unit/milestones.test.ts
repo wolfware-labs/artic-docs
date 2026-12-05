@@ -185,6 +185,32 @@ describe('parseSnapshot', () => {
     };
     expect(() => parseSnapshot(bad)).toThrow(/src\/data\/roadmap\.snapshot\.json.*milestones\[0\]/);
   });
+  it('names the field when the released list is missing', () => {
+    const { released: _, ...bare } = snapshot;
+    expect(() => parseSnapshot(bare)).toThrow(/src\/data\/roadmap\.snapshot\.json.*released/);
+  });
+  it.each([
+    ['not a release', { release: 'next', open: 0, closed: 5 }],
+    ['open issues left', { release: '0.1', open: 1, closed: 5 }],
+    ['a negative count', { release: '0.1', open: 0, closed: -1 }],
+  ])('names the item when a released entry has %s', (_name, entry) => {
+    expect(() => parseSnapshot({ ...snapshot, released: [entry] })).toThrow(
+      /src\/data\/roadmap\.snapshot\.json.*released\[0\]/,
+    );
+  });
+  // A release of several milestones shows as one card once shipped, counted by its label.
+  it('names the field when a shipped release of several milestones has no label counts', () => {
+    const shipped = snapshot.milestones.map((m) =>
+      (parseTitle(m.title).n ?? 99) <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m,
+    );
+    const m5 = shipped.find((m) => parseTitle(m.title).n === 5)!;
+    const current = { release: '0.2', open: m5.open, closed: m5.closed };
+    expect(() => parseSnapshot({ milestones: shipped, current, released: [] })).toThrow(
+      /src\/data\/roadmap\.snapshot\.json.*released/,
+    );
+    const released = [{ release: '0.1', open: 0, closed: 120 }];
+    expect(parseSnapshot({ milestones: shipped, current, released }).released).toEqual(released);
+  });
 });
 
 describe('loadRoadmap', () => {
@@ -222,6 +248,18 @@ describe('loadRoadmap', () => {
         searches: { 'release:0.1 open': search(0), 'release:0.2 open': new Error('offline') },
       },
     ],
+    [
+      'the closed search of a shipped release fails',
+      {
+        milestones: withM5,
+        searches: {
+          'release:0.1 open': search(0),
+          'release:0.1 closed': new Error('offline'),
+          'release:0.2 open': search(9),
+          'release:0.2 closed': search(0),
+        },
+      },
+    ],
     ['the milestones call fails while both searches succeed', { milestones: new Error('offline') }],
     ['the milestones answer 403', { milestones: { body: { message: 'rate limited' }, status: 403 } }],
     ['the milestones list is empty', { milestones: { body: [] } }],
@@ -245,6 +283,7 @@ describe('loadRoadmap', () => {
         { number: 2, title: 'M1 B', url: 'https://x/2', open: 1, closed: 2 },
       ],
       current: { release: '0.1', open: 60, closed: 66 },
+      released: [],
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -262,6 +301,8 @@ describe('loadRoadmap', () => {
     });
     const got = await loadRoadmap({ fetch: f as never, token: '' });
     expect(got.current).toEqual({ release: '0.2', open: 9, closed: 0 });
+    // 0.1 (M0 and M1) shipped as one card, so its label's closed count comes along.
+    expect(got.released).toEqual([{ release: '0.1', open: 0, closed: 126 }]);
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -309,14 +350,14 @@ describe('roadmapView', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
   it('puts M0 to M4 on the track and M5 to M10 after it, in code order', () => {
-    const v = roadmapView({ milestones: tracker, current }, notes);
+    const v = roadmapView({ released: [], milestones: tracker, current }, notes);
     expect(v.track.map((m) => m.code)).toEqual(['M0', 'M1', 'M2', 'M3', 'M4']);
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
     expect(v.after.map((m) => m.release)).toEqual(['0.2', '0.3', '0.4', '0.5', '0.6', '0.7']);
   });
 
   it('takes the 0.1 figures from the label counts, not the track', () => {
-    const v = roadmapView({ milestones: tracker, current }, notes);
+    const v = roadmapView({ released: [], milestones: tracker, current }, notes);
     expect(v.current).toEqual({ release: '0.1', closed: 66, total: 126, percent: 52 });
   });
 
@@ -324,7 +365,7 @@ describe('roadmapView', () => {
     const later = tracker.map((m) =>
       m.number === 3 ? { ...m, open: 0, closed: 19 } : m.number === 10 ? { ...m, open: 4, closed: 5 } : m,
     );
-    const v = roadmapView({ milestones: later, current: { release: '0.2', open: 4, closed: 5 } }, notes);
+    const v = roadmapView({ released: [], milestones: later, current: { release: '0.2', open: 4, closed: 5 } }, notes);
     expect(v.current).toEqual({ release: '0.2', closed: 5, total: 9, percent: 55 });
     expect(v.track.map((m) => m.code)).toEqual(['M5']);
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
@@ -335,7 +376,7 @@ describe('roadmapView', () => {
     const other = { ...copy, title: 'U' };
     const ms = tracker.map((m) => (parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m));
     const v = roadmapView(
-      { milestones: ms, current: { release: '0.2', open: 9, closed: 0 } },
+      { released: [], milestones: ms, current: { release: '0.2', open: 9, closed: 0 } },
       notes,
       { '0.1': { name: 'MVP', text: 'x' } },
       { '0.1': other, '0.2': copy },
@@ -344,12 +385,12 @@ describe('roadmapView', () => {
   });
 
   it('has no copy for a release with no entry', () => {
-    const v = roadmapView({ milestones: tracker, current }, notes, {}, {});
+    const v = roadmapView({ released: [], milestones: tracker, current }, notes, {}, {});
     expect(v.copy).toBeUndefined();
   });
 
   it('shows nothing shipped while 0.1 is current', () => {
-    expect(roadmapView({ milestones: tracker, current }, notes).shipped).toEqual([]);
+    expect(roadmapView({ released: [], milestones: tracker, current }, notes).shipped).toEqual([]);
   });
 
   it('moves the big card to 0.2 and puts 0.1 first in the grid once every 0.1 issue is closed', () => {
@@ -357,7 +398,11 @@ describe('roadmapView', () => {
       parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m,
     );
     const v = roadmapView(
-      { milestones: shippedTracker, current: { release: '0.2', open: 9, closed: 0 } },
+      {
+        released: [{ release: '0.1', open: 0, closed: 126 }],
+        milestones: shippedTracker,
+        current: { release: '0.2', open: 9, closed: 0 },
+      },
       notes,
       { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
     );
@@ -384,7 +429,7 @@ describe('roadmapView', () => {
       parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
     );
     const v = roadmapView(
-      { milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      { released: [], milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
       { ...notes, 12: 'Extras' },
       { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
     );
@@ -400,12 +445,35 @@ describe('roadmapView', () => {
     expect(v.after.map((m) => m.code)).toEqual(['M6', 'M7', 'M8', 'M9', 'M10']);
   });
 
+  // The release label decides that a release shipped; an open issue left in one of its
+  // milestones without the label must not make the Released card read "13 of 15".
+  it('counts a shipped release from its label, not its milestones', () => {
+    const shippedTracker = tracker.map((m) =>
+      m.number === 3
+        ? { ...m, open: 2, closed: 17 }
+        : parseTitle(m.title).n! <= 4
+          ? { ...m, open: 0, closed: m.open + m.closed }
+          : m,
+    );
+    const v = roadmapView(
+      {
+        released: [{ release: '0.1', open: 0, closed: 124 }],
+        milestones: shippedTracker,
+        current: { release: '0.2', open: 9, closed: 0 },
+      },
+      notes,
+      { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
+    );
+    expect(v.shipped[0]).toMatchObject({ release: '0.1', closed: 124, total: 124 });
+    expect(cardCopy({ status: 'done', ...v.shipped[0] }).count).toBe('124 of 124 issues');
+  });
+
   it('keeps a shipped single-milestone release as its own card', () => {
     const later = tracker.map((m) =>
       parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
     );
     const v = roadmapView(
-      { milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      { released: [], milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
       notes,
       { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
     );
@@ -417,7 +485,7 @@ describe('roadmapView', () => {
     const later = tracker.map((m) =>
       m.number === 10 ? { ...m, open: 0, closed: 9 } : m.number === 6 ? { ...m, open: 11, closed: 7 } : m,
     );
-    const v = roadmapView({ milestones: later, current }, notes);
+    const v = roadmapView({ released: [], milestones: later, current }, notes);
     expect(v.after.slice(0, 3).map((m) => [m.code, m.status])).toEqual([
       ['M5', 'done'],
       ['M6', 'in-progress'],
@@ -427,7 +495,7 @@ describe('roadmapView', () => {
 
   it('rounds the percent down', () => {
     const v = roadmapView(
-      { milestones: tracker, current: { release: '0.1', open: 1, closed: 125 } },
+      { released: [], milestones: tracker, current: { release: '0.1', open: 1, closed: 125 } },
       notes,
     );
     expect(v.current.percent).toBe(99);
@@ -435,7 +503,7 @@ describe('roadmapView', () => {
 
   it('gives 0 percent when there are no issues', () => {
     const v = roadmapView(
-      { milestones: tracker, current: { release: '0.1', open: 0, closed: 0 } },
+      { released: [], milestones: tracker, current: { release: '0.1', open: 0, closed: 0 } },
       notes,
     );
     expect(v.current).toEqual({ release: '0.1', closed: 0, total: 0, percent: 0 });
@@ -444,7 +512,7 @@ describe('roadmapView', () => {
   });
 
   it('carries status, percent, release and note on each item', () => {
-    const v = roadmapView({ milestones: tracker, current }, notes);
+    const v = roadmapView({ released: [], milestones: tracker, current }, notes);
     expect(v.track[0]).toMatchObject({
       status: 'done',
       percent: 100,
@@ -458,14 +526,14 @@ describe('roadmapView', () => {
 
   it('leaves out a milestone with no code and names it in one warning', () => {
     warn.mockClear();
-    const v = roadmapView({ milestones: [...tracker, ms(12, 'Backlog', 3, 0)], current }, notes);
+    const v = roadmapView({ released: [], milestones: [...tracker, ms(12, 'Backlog', 3, 0)], current }, notes);
     expect([...v.track, ...v.after].map((m) => m.number)).not.toContain(12);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('Backlog');
   });
 
   it('shows two milestones with one code, by GitHub number', () => {
-    const v = roadmapView({ milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], current }, notes);
+    const v = roadmapView({ released: [], milestones: [ms(12, 'M5 Theme again', 1, 0), ...tracker], current }, notes);
     expect(v.after.filter((m) => m.code === 'M5').map((m) => m.number)).toEqual([10, 12]);
   });
 });
@@ -525,6 +593,7 @@ describe('cardCopy', () => {
   const item = (open: number, closed: number) => {
     const [m] = roadmapView(
       {
+        released: [],
         milestones: [{ number: 10, title: 'M5 Theme', url: 'https://x/10', open, closed }],
         current: { release: '0.1', open: 0, closed: 0 },
       },

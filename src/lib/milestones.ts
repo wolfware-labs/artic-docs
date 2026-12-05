@@ -22,7 +22,15 @@ export type MilestoneStatus = 'done' | 'in-progress' | 'planned';
 export type ReleaseCounts = { release: string; open: number; closed: number };
 
 /** What one build reads from GitHub, or from the committed snapshot. */
-export type Roadmap = { milestones: Milestone[]; current: ReleaseCounts };
+export type Roadmap = {
+  milestones: Milestone[];
+  current: ReleaseCounts;
+  /**
+   * The label counts of each release of several milestones before the current one, oldest
+   * first: such a release has shipped, and its one card counts its label's issues.
+   */
+  released: ReleaseCounts[];
+};
 
 /** The label every issue of a release carries: `release:0.1`, `release:0.2`. */
 export const releaseLabel = (release: string) => `release:${release}`;
@@ -109,6 +117,17 @@ function isMilestone(m: unknown): m is Milestone {
   );
 }
 
+/** Releases with several coded milestones, in code order: each ships as one card. */
+function bundledReleases(milestones: Milestone[]): string[] {
+  const releases = releasesOf(milestones);
+  const of = (release: string) =>
+    milestones.filter((m) => {
+      const { n } = parseTitle(m.title);
+      return n !== undefined && releaseOf(n) === release;
+    }).length;
+  return releases.filter((release) => of(release) > 1);
+}
+
 /** Checks the committed snapshot; a bad one fails the build with the field named. */
 export function parseSnapshot(raw: unknown): Roadmap {
   const fail = (field: string): never => {
@@ -118,7 +137,7 @@ export function parseSnapshot(raw: unknown): Roadmap {
     );
   };
   if (typeof raw !== 'object' || raw === null) return fail('the top-level object');
-  const { milestones, current } = raw as Record<string, unknown>;
+  const { milestones, current, released } = raw as Record<string, unknown>;
   if (!Array.isArray(milestones) || milestones.length === 0) return fail('milestones');
   milestones.forEach((m, i) => {
     if (!isMilestone(m)) fail(`milestones[${i}]`);
@@ -134,11 +153,40 @@ export function parseSnapshot(raw: unknown): Roadmap {
   if (!(milestones as Milestone[]).some(ships)) return fail('current.release');
   if (!isCount(open)) return fail('current.open');
   if (!isCount(closed)) return fail('current.closed');
+  if (!Array.isArray(released)) return fail('released');
+  released.forEach((r, i) => {
+    if (!isShipped(r)) fail(`released[${i}]`);
+  });
+  // The page counts each earlier release of several milestones by its label.
+  const counted = new Set((released as ReleaseCounts[]).map((r) => r.release));
+  const missing = bundledReleases(milestones as Milestone[]).filter(
+    (r) => releaseOrder(r, release) < 0 && !counted.has(r),
+  );
+  if (missing.length > 0) return fail(`released (no counts for ${missing.join(', ')})`);
   return {
     milestones: [...(milestones as Milestone[])].sort((a, b) => a.number - b.number),
     current: { release, open, closed },
+    released: released as ReleaseCounts[],
   };
 }
+
+/** A shipped release's label counts: no open issue left. */
+function isShipped(r: unknown): r is ReleaseCounts {
+  if (typeof r !== 'object' || r === null) return false;
+  const x = r as Record<string, unknown>;
+  return (
+    typeof x.release === 'string' &&
+    /^\d+\.\d+$/.test(x.release) &&
+    x.open === 0 &&
+    isCount(x.closed)
+  );
+}
+
+/** Orders releases: "0.2" before "0.10". */
+const releaseOrder = (a: string, b: string) => {
+  const [x, y] = [a, b].map((r) => r.split('.').map(Number));
+  return x[0] - y[0] || x[1] - y[1];
+};
 
 const fallback = parseSnapshot(snapshot);
 
@@ -224,10 +272,15 @@ export async function fetchRoadmap({
       closed: m.closed_issues,
     }))
     .sort((a, b) => a.number - b.number);
-  const current = await currentRelease(releasesOf(milestones), (release, state) =>
-    releaseCount(release, state, get),
-  );
-  return { milestones, current };
+  const count = (release: string, state: State) => releaseCount(release, state, get);
+  const current = await currentRelease(releasesOf(milestones), count);
+  // The walk passed each earlier release because its label had no open issue left.
+  const released: ReleaseCounts[] = [];
+  for (const release of bundledReleases(milestones)) {
+    if (releaseOrder(release, current.release) >= 0) break;
+    released.push({ release, open: 0, closed: await count(release, 'closed') });
+  }
+  return { milestones, current, released };
 }
 
 /**
@@ -272,12 +325,6 @@ export type ShippedRelease = {
   url: string;
 };
 
-/** Orders releases: "0.2" before "0.10". */
-const releaseOrder = (a: string, b: string) => {
-  const [x, y] = [a, b].map((r) => r.split('.').map(Number));
-  return x[0] - y[0] || x[1] - y[1];
-};
-
 export type RoadmapView = {
   current: { release: string; closed: number; total: number; percent: number };
   /** The current release's milestones, in code order. */
@@ -295,7 +342,7 @@ export type RoadmapView = {
 
 /** The view the roadmap section renders, in M-code order (not GitHub's numbering). */
 export function roadmapView(
-  { milestones, current }: Roadmap,
+  { milestones, current, released }: Roadmap,
   notes: Record<number, string> = milestoneNotes,
   releases: Record<string, ReleaseNote> = releaseNotes,
   copies: Record<string, ReleaseCopy> = releaseCopy,
@@ -326,7 +373,7 @@ export function roadmapView(
   }
   items.sort((a, b) => a.n - b.n || a.number - b.number);
   const total = current.open + current.closed;
-  const shipped = shippedReleases(items, current.release, releases);
+  const shipped = shippedReleases(items, current.release, released, releases);
   // A shipped release card stands for its milestones, so the grid does not repeat them.
   const frozen = new Set(shipped.map((r) => r.release));
   return {
@@ -371,8 +418,10 @@ export function progressCount(m: { closed: number; total: number }): string {
 function shippedReleases(
   items: RoadmapItem[],
   current: string,
+  released: ReleaseCounts[],
   releases: Record<string, ReleaseNote>,
 ): ShippedRelease[] {
+  const labels = new Map(released.map((r) => [r.release, r]));
   const groups = new Map<string, RoadmapItem[]>();
   for (const m of items) groups.set(m.release, [...(groups.get(m.release) ?? []), m]);
   const uncopied: string[] = [];
@@ -390,13 +439,16 @@ function shippedReleases(
       if (!releases[release]) uncopied.push(release);
       const query = encodeURIComponent(`label:"${releaseLabel(release)}"`);
       const [first, last] = [ms[0].code, ms[ms.length - 1].code];
+      // The label decided the release shipped, so its counts are the card's. Live data and
+      // the checked snapshot always carry them; a hand-built roadmap may not.
+      const label = labels.get(release);
       return {
         release,
         code: first === last ? first : `${first}\u2013${last}`,
         name: copy.name,
         note: copy.text,
-        closed: ms.reduce((n, m) => n + m.closed, 0),
-        total: ms.reduce((n, m) => n + m.total, 0),
+        closed: label ? label.closed : ms.reduce((n, m) => n + m.closed, 0),
+        total: label ? label.open + label.closed : ms.reduce((n, m) => n + m.total, 0),
         url: `${REPOSITORY}/issues?q=${query}`,
       };
     });
