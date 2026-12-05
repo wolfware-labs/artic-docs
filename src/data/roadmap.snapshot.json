@@ -18,7 +18,7 @@
       "number": 3,
       "title": "M2 Both paths",
       "url": "https://github.com/wolfware-labs/artic/milestone/3",
-      "open": 17,
+      "open": 18,
       "closed": 3
     },
     {
@@ -80,7 +80,7 @@
   ],
   "current": {
     "release": "0.1",
-    "open": 61,
+    "open": 62,
     "closed": 66
   },
   "released": []
