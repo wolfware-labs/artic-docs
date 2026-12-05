@@ -136,8 +136,8 @@ test.describe('roadmap', () => {
   });
 
   for (const [width, trackCols, afterCols] of [
-    [1440, 5, 3],
-    [1024, 5, 3],
+    [1440, track.length, 3],
+    [1024, track.length, 3],
     [1023, 1, 3],
     [768, 1, 2],
     [375, 1, 1],
