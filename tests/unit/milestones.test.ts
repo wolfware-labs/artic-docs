@@ -315,6 +315,17 @@ describe('loadRoadmap', () => {
     }
   });
 
+  // A request that hangs must end in the snapshot fallback, not a build that never ends.
+  it('gives every request an abort signal for its timeout', async () => {
+    const f = router();
+    await loadRoadmap({ fetch: f as never, token: '' });
+    expect(f).toHaveBeenCalledTimes(3);
+    for (const [, init] of f.mock.calls) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      expect(init?.signal?.aborted).toBe(false);
+    }
+  });
+
   it('skips every request when ROADMAP_OFFLINE is set', async () => {
     vi.stubEnv('ROADMAP_OFFLINE', '1');
     const f = router();
