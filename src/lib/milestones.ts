@@ -289,3 +289,24 @@ export function roadmapView(
     after: items.filter((m) => m.n > MVP_LAST_CODE),
   };
 }
+
+/** A card's state label after 0.1: a finished milestone has shipped in its release. */
+export const CARD_LABEL: Record<MilestoneStatus, string> = {
+  done: 'Released',
+  'in-progress': 'In progress',
+  planned: 'Planned',
+};
+
+/** What an after-0.1 card says for its state, and whether it draws a progress bar. */
+export function cardCopy(m: RoadmapItem): { label: string; count: string; bar: boolean } {
+  return {
+    label: CARD_LABEL[m.status],
+    count: m.status === 'planned' ? issueCount(m.total) : progressCount(m),
+    bar: m.status === 'in-progress',
+  };
+}
+
+/** "7 of 18 issues": the count a track item and a started card show. */
+export function progressCount(m: { closed: number; total: number }): string {
+  return `${m.closed} of ${issueCount(m.total)}`;
+}

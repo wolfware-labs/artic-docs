@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import snapshot from '../../src/data/roadmap.snapshot.json';
 import { milestoneNotes, mvpHighlights } from '../../src/data/milestone-notes';
 import {
+  cardCopy,
   currentRelease,
   issueCount,
   loadRoadmap,
@@ -407,5 +408,31 @@ describe('mvpHighlights', () => {
       expect(h.title.trim()).not.toBe('');
       expect(h.text.trim()).not.toBe('');
     }
+  });
+});
+
+describe('cardCopy', () => {
+  const item = (open: number, closed: number) => {
+    const [m] = roadmapView(
+      {
+        milestones: [{ number: 10, title: 'M5 Theme', url: 'https://x/10', open, closed }],
+        current: { release: '0.1', open: 0, closed: 0 },
+      },
+      {},
+    ).after;
+    return m;
+  };
+
+  it('marks a finished milestone released, with its count and no bar', () => {
+    expect(cardCopy(item(0, 9))).toEqual({ label: 'Released', count: '9 of 9 issues', bar: false });
+  });
+
+  it('gives a milestone in progress a bar and its closed count', () => {
+    expect(cardCopy(item(11, 7))).toEqual({ label: 'In progress', count: '7 of 18 issues', bar: true });
+  });
+
+  it('gives a planned milestone its issue count only', () => {
+    expect(cardCopy(item(18, 0))).toEqual({ label: 'Planned', count: '18 issues', bar: false });
+    expect(cardCopy(item(1, 0))).toEqual({ label: 'Planned', count: '1 issue', bar: false });
   });
 });
