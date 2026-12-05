@@ -123,8 +123,8 @@ gh api -X GET search/issues -f q='repo:wolfware-labs/artic is:issue is:closed la
   -f per_page=1 --jq .total_count
 ```
 
-The unit tests check the file: every milestone from M0 to M10 once, a note for each, and
-counts that match the current release's milestones.
+The unit tests check the file: every milestone from M0 to M10 once, each with at least
+one issue and a note, and counts that match the current release's milestones.
 
 ### Archiving from a framework release
 

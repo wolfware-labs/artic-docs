@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { msUntilDevice, type Device } from '../../src/components/landing/hero-script';
+import { DEVICES, START_DEVICE, msUntilDevice, type Device } from '../../src/components/landing/hero-script';
 import { expectNoHorizontalScroll } from './helpers';
 
 const device = '.hero .hd';
@@ -96,7 +96,7 @@ for (const width of [1920, 1600, 1536, 1366, 1280, 1120]) {
       test.setTimeout(msUntilDevice('web') + 20000);
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
-      for (const frame of ['desktop', 'phone', 'tablet', 'web'] as const) {
+      for (const frame of DEVICES) {
         await expect(page.locator(device)).toHaveAttribute('data-device', frame, until(frame));
         // Let the frame finish its morph before measuring.
         await page.waitForTimeout(900);
@@ -131,7 +131,7 @@ test.describe('hero demo on a phone', () => {
     test.setTimeout(msUntilDevice('web') + 20000);
     await page.goto('/');
     await expectNoHorizontalScroll(page);
-    for (const frame of ['phone', 'tablet', 'web'] as const) {
+    for (const frame of DEVICES.filter((d) => d !== START_DEVICE)) {
       await expect(page.locator(device)).toHaveAttribute('data-device', frame, until(frame));
       await expectNoHorizontalScroll(page);
     }

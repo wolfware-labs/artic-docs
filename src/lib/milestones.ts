@@ -6,6 +6,7 @@ import {
   type ReleaseCopy,
   type ReleaseNote,
 } from '../data/milestone-notes';
+import { REPOSITORY } from './seo.mjs';
 
 export type Milestone = {
   number: number;
@@ -67,6 +68,13 @@ export function issueCount(n: number): string {
   return `${n} ${n === 1 ? 'issue' : 'issues'}`;
 }
 
+/** "milestones M0 to M4" for a track of several, "milestone M5" for a release of one. */
+export function trackSpan(track: { code: string }[]): string {
+  const first = track[0].code;
+  const last = track[track.length - 1].code;
+  return track.length === 1 ? `milestone ${first}` : `milestones ${first} to ${last}`;
+}
+
 const isCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
 
 type ApiMilestone = {
@@ -118,6 +126,12 @@ export function parseSnapshot(raw: unknown): Roadmap {
   if (typeof current !== 'object' || current === null) return fail('current');
   const { release, open, closed } = current as Record<string, unknown>;
   if (typeof release !== 'string' || !/^\d+\.\d+$/.test(release)) return fail('current.release');
+  // The page draws the current release's milestones on its track, so it must have one.
+  const ships = (m: Milestone) => {
+    const { n } = parseTitle(m.title);
+    return n !== undefined && releaseOf(n) === release;
+  };
+  if (!(milestones as Milestone[]).some(ships)) return fail('current.release');
   if (!isCount(open)) return fail('current.open');
   if (!isCount(closed)) return fail('current.closed');
   return {
@@ -324,14 +338,18 @@ export function roadmapView(
 }
 
 /** A card's state label after 0.1: a finished milestone has shipped in its release. */
-export const CARD_LABEL: Record<MilestoneStatus, string> = {
+const CARD_LABEL: Record<MilestoneStatus, string> = {
   done: 'Released',
   'in-progress': 'In progress',
   planned: 'Planned',
 };
 
-/** What an after-0.1 card says for its state, and whether it draws a progress bar. */
-export function cardCopy(m: RoadmapItem): { label: string; count: string; bar: boolean } {
+/** What a grid card says for its state, and whether it draws a progress bar. */
+export function cardCopy(m: { status: MilestoneStatus; closed: number; total: number }): {
+  label: string;
+  count: string;
+  bar: boolean;
+} {
   return {
     label: CARD_LABEL[m.status],
     count: m.status === 'planned' ? issueCount(m.total) : progressCount(m),
@@ -361,7 +379,7 @@ function shippedReleases(
           `roadmap: release ${release} has shipped but has no card copy; add it to releaseNotes in src/data/milestone-notes.ts`,
         );
       }
-      const query = new URLSearchParams({ q: `label:"${releaseLabel(release)}"` });
+      const query = encodeURIComponent(`label:"${releaseLabel(release)}"`);
       return {
         release,
         code: `${ms[0].code}\u2013${ms[ms.length - 1].code}`,
@@ -369,7 +387,7 @@ function shippedReleases(
         note: copy.text,
         closed: ms.reduce((n, m) => n + m.closed, 0),
         total: ms.reduce((n, m) => n + m.total, 0),
-        url: `https://github.com/${REPO}/issues?${query}`.replaceAll('+', '%20'),
+        url: `${REPOSITORY}/issues?q=${query}`,
       };
     });
 }

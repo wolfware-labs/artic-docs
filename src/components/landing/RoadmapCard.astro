@@ -1,0 +1,52 @@
+---
+import Diamond from './Diamond.astro';
+import IceOverlay from './IceOverlay.astro';
+import { cardCopy, type MilestoneStatus } from '../../lib/milestones';
+
+/** One card of the roadmap grid: a shipped release of several milestones, or one milestone. */
+interface Props {
+  /** `data-release` for a shipped release, `data-milestone` for a milestone. */
+  data: Record<string, string | number>;
+  code: string;
+  status: MilestoneStatus;
+  release: string;
+  name: string;
+  url: string;
+  note: string;
+  closed: number;
+  total: number;
+  /** Read only when the card draws a bar, which only a milestone in progress does. */
+  percent?: number;
+}
+
+const { data, code, status, release, name, url, note, closed, total, percent = 0 } = Astro.props;
+const card = cardCopy({ status, closed, total });
+const ice = status === 'done';
+---
+
+<li class="card" {...data} data-code={code} data-status={status}>
+  {ice && <IceOverlay />}
+  <div class="row">
+    <Diamond state={status} size={22} ice={ice} />
+    <span class="state">
+      {code} · {card.label}
+    </span>
+    <span class="tag">
+      {release} <span>release</span>
+    </span>
+  </div>
+  <h4>
+    <a class="ms" href={url}>
+      {name}
+    </a>
+  </h4>
+  {note && <p>{note}</p>}
+  {
+    card.bar && (
+      <div class="bar" role="img" aria-label={card.count}>
+        <i style={`--pct: ${percent}`} />
+      </div>
+    )
+  }
+  <small class="cnt">{card.count}</small>
+</li>

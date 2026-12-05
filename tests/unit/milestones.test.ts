@@ -12,6 +12,7 @@ import {
   releaseCount,
   releaseOf,
   roadmapView,
+  trackSpan,
   type Milestone,
 } from '../../src/lib/milestones';
 
@@ -107,6 +108,15 @@ describe('issueCount', () => {
   });
 });
 
+describe('trackSpan', () => {
+  it('names the first and last milestone of a track of several', () => {
+    expect(trackSpan([{ code: 'M0' }, { code: 'M2' }, { code: 'M4' }])).toBe('milestones M0 to M4');
+  });
+  it('names the one milestone of a release of one', () => {
+    expect(trackSpan([{ code: 'M5' }])).toBe('milestone M5');
+  });
+});
+
 describe('releaseCount', () => {
   it.each(['open', 'closed'] as const)('searches the %s issues of a release label, one per page', async (state) => {
     const get = vi.fn(async (_url: string): Promise<unknown> => ({ total_count: 7, incomplete_results: false }));
@@ -161,6 +171,11 @@ describe('parseSnapshot', () => {
   it('names the field when the current release is not a release', () => {
     expect(() =>
       parseSnapshot({ ...snapshot, current: { release: 'next', open: 1, closed: 1 } }),
+    ).toThrow(/src\/data\/roadmap\.snapshot\.json.*current\.release/);
+  });
+  it('names the field when no milestone ships in the current release', () => {
+    expect(() =>
+      parseSnapshot({ ...snapshot, current: { release: '0.9', open: 1, closed: 1 } }),
     ).toThrow(/src\/data\/roadmap\.snapshot\.json.*current\.release/);
   });
   it('names the file and the item when a milestone is malformed', () => {

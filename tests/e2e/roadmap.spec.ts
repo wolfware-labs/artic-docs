@@ -73,6 +73,9 @@ test.describe('roadmap', () => {
     await expect(card.getByRole('img', { name: `${closed} of ${open + closed} issues closed` })).toBeVisible();
     const copy = releaseCopy['0.1'];
     await expect(page.locator('#roadmap h2')).toHaveText('The road to artic 0.1.');
+    await expect(page.locator('#roadmap .one')).toHaveText(
+      `${copy.lede} 0.1 is milestones M0 to M4, every issue labelled release:0.1. The bars move as issues close.`,
+    );
     await expect(card.locator('.pill')).toHaveText('MVP · desktop');
     await expect(card.locator('h3')).toHaveText('Build and style a real desktop app in XAML and Rust.');
     await expect(card.locator('.sub')).toHaveText('Windows, macOS and Linux.');
