@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import snapshot from '../../src/data/roadmap.snapshot.json';
-import { milestoneNotes, mvpHighlights } from '../../src/data/milestone-notes';
+import { milestoneNotes, mvpHighlights, releaseNotes } from '../../src/data/milestone-notes';
 import {
   cardCopy,
   currentRelease,
@@ -315,6 +315,47 @@ describe('roadmapView', () => {
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
   });
 
+  it('shows nothing shipped while 0.1 is current', () => {
+    expect(roadmapView({ milestones: tracker, current }, notes).shipped).toEqual([]);
+  });
+
+  it('moves the big card to 0.2 and puts 0.1 first in the grid once every 0.1 issue is closed', () => {
+    const shippedTracker = tracker.map((m) =>
+      parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m,
+    );
+    const v = roadmapView(
+      { milestones: shippedTracker, current: { release: '0.2', open: 9, closed: 0 } },
+      notes,
+      { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
+    );
+    expect(v.current.release).toBe('0.2');
+    expect(v.track.map((m) => m.code)).toEqual(['M5']);
+    expect(v.shipped).toEqual([
+      {
+        release: '0.1',
+        code: 'M0\u2013M4',
+        name: 'MVP',
+        note: 'Everything in 0.1.',
+        closed: 126,
+        total: 126,
+        url: 'https://github.com/wolfware-labs/artic/issues?q=label%3A%22release%3A0.1%22',
+      },
+    ]);
+  });
+
+  it('keeps a shipped single-milestone release as its own card', () => {
+    const later = tracker.map((m) =>
+      parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
+    );
+    const v = roadmapView(
+      { milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      notes,
+      { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
+    );
+    expect(v.shipped.map((r) => r.release)).toEqual(['0.1']);
+    expect(v.after[0]).toMatchObject({ code: 'M5', status: 'done' });
+  });
+
   it('gives each card after 0.1 its state', () => {
     const later = tracker.map((m) =>
       m.number === 10 ? { ...m, open: 0, closed: 9 } : m.number === 6 ? { ...m, open: 11, closed: 7 } : m,
@@ -392,6 +433,13 @@ describe('the committed snapshot', () => {
   it('has at least one issue in every milestone', () => {
     const empty = data.milestones.filter((m) => m.open + m.closed === 0).map((m) => m.title);
     expect(empty).toEqual([]);
+  });
+
+  it('has card copy for every release of several milestones', () => {
+    const counts = new Map<string, number>();
+    for (const m of coded) if (m.n !== undefined) counts.set(releaseOf(m.n), (counts.get(releaseOf(m.n)) ?? 0) + 1);
+    const missing = [...counts].filter(([r, n]) => n > 1 && !releaseNotes[r]?.name.trim()).map(([r]) => r);
+    expect(missing).toEqual([]);
   });
 
   it('has a note for every milestone', () => {

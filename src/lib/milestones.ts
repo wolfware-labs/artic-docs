@@ -1,5 +1,5 @@
 import snapshot from '../data/roadmap.snapshot.json' with { type: 'json' };
-import { milestoneNotes } from '../data/milestone-notes';
+import { milestoneNotes, releaseNotes, type ReleaseNote } from '../data/milestone-notes';
 
 export type Milestone = {
   number: number;
@@ -239,18 +239,40 @@ export type RoadmapItem = Milestone & {
   note: string;
 };
 
+/** A release of several milestones that has shipped, shown as one card in the grid. */
+export type ShippedRelease = {
+  release: string;
+  /** "M0\u2013M4": its first and last milestone codes. */
+  code: string;
+  name: string;
+  note: string;
+  closed: number;
+  total: number;
+  /** The issue list of its label. */
+  url: string;
+};
+
+/** Orders releases: "0.2" before "0.10". */
+const releaseOrder = (a: string, b: string) => {
+  const [x, y] = [a, b].map((r) => r.split('.').map(Number));
+  return x[0] - y[0] || x[1] - y[1];
+};
+
 export type RoadmapView = {
   current: { release: string; closed: number; total: number; percent: number };
   /** The current release's milestones, in code order. */
   track: RoadmapItem[];
   /** The milestones after 0.1, in code order, released ones included. */
   after: RoadmapItem[];
+  /** Releases of several milestones that shipped before the current one, oldest first. */
+  shipped: ShippedRelease[];
 };
 
 /** The view the roadmap section renders, in M-code order (not GitHub's numbering). */
 export function roadmapView(
   { milestones, current }: Roadmap,
   notes: Record<number, string> = milestoneNotes,
+  releases: Record<string, ReleaseNote> = releaseNotes,
 ): RoadmapView {
   const items: RoadmapItem[] = [];
   const uncoded: string[] = [];
@@ -286,6 +308,7 @@ export function roadmapView(
       percent: percentOf(current.closed, total),
     },
     track: items.filter((m) => m.release === current.release),
+    shipped: shippedReleases(items, current.release, releases),
     after: items.filter((m) => m.n > MVP_LAST_CODE),
   };
 }
@@ -309,4 +332,34 @@ export function cardCopy(m: RoadmapItem): { label: string; count: string; bar: b
 /** "7 of 18 issues": the count a track item and a started card show. */
 export function progressCount(m: { closed: number; total: number }): string {
   return `${m.closed} of ${issueCount(m.total)}`;
+}
+
+function shippedReleases(
+  items: RoadmapItem[],
+  current: string,
+  releases: Record<string, ReleaseNote>,
+): ShippedRelease[] {
+  const groups = new Map<string, RoadmapItem[]>();
+  for (const m of items) groups.set(m.release, [...(groups.get(m.release) ?? []), m]);
+  return [...groups]
+    .filter(([release, ms]) => ms.length > 1 && releaseOrder(release, current) < 0)
+    .sort(([a], [b]) => releaseOrder(a, b))
+    .map(([release, ms]) => {
+      const copy = releases[release];
+      if (!copy) {
+        throw new Error(
+          `roadmap: release ${release} has shipped but has no card copy; add it to releaseNotes in src/data/milestone-notes.ts`,
+        );
+      }
+      const query = new URLSearchParams({ q: `label:"${releaseLabel(release)}"` });
+      return {
+        release,
+        code: `${ms[0].code}\u2013${ms[ms.length - 1].code}`,
+        name: copy.name,
+        note: copy.text,
+        closed: ms.reduce((n, m) => n + m.closed, 0),
+        total: ms.reduce((n, m) => n + m.total, 0),
+        url: `https://github.com/${REPO}/issues?${query}`.replaceAll('+', '%20'),
+      };
+    });
 }

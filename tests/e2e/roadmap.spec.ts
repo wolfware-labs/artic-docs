@@ -82,6 +82,10 @@ test.describe('roadmap', () => {
     }
   });
 
+  test('heads the grid with every release', async ({ page }) => {
+    await expect(page.locator('#roadmap .after > h3')).toHaveText('Every release on the way to 1.0');
+  });
+
   test('lists M5 to M10 after 0.1, each tagged with its release', async ({ page }) => {
     const cards = page.locator('#roadmap .after [data-code]');
     await expect(cards).toHaveCount(after.length);

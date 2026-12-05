@@ -2,6 +2,7 @@
 import Diamond from './Diamond.astro';
 import IceOverlay from './IceOverlay.astro';
 import {
+  CARD_LABEL,
   STATUS_LABEL,
   cardCopy,
   loadRoadmap,
@@ -12,7 +13,7 @@ import {
 } from '../../lib/milestones';
 import { mvpHighlights } from '../../data/milestone-notes';
 
-const { current, track, after } = roadmapView(await loadRoadmap());
+const { current, track, after, shipped } = roadmapView(await loadRoadmap());
 const span = track.length > 0 ? `${track[0].code} to ${track[track.length - 1].code}` : '';
 const closedCopy = `${current.closed} of ${current.total} issues closed`;
 const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
@@ -101,8 +102,31 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
     </article>
 
     <div class="after">
-      <h3>After 0.1, on the way to 1.0</h3>
+      <h3>Every release on the way to 1.0</h3>
       <ol class="cards">
+        {
+          shipped.map((r) => (
+            <li class="card" data-release={r.release} data-code={r.code} data-status="done">
+              <IceOverlay />
+              <div class="row">
+                <Diamond state="done" size={22} ice />
+                <span class="state">
+                  {r.code} · {CARD_LABEL.done}
+                </span>
+                <span class="tag">
+                  {r.release} <span>release</span>
+                </span>
+              </div>
+              <h4>
+                <a class="ms" href={r.url}>
+                  {r.name}
+                </a>
+              </h4>
+              <p>{r.note}</p>
+              <small class="cnt">{progressCount(r)}</small>
+            </li>
+          ))
+        }
         {
           after.map((m) => {
             const card = cardCopy(m);

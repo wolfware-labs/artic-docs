@@ -35,3 +35,16 @@ export const mvpHighlights: { title: string; text: string }[] = [
     text: 'Selectors, setters, resources, pseudo-classes. Restyle on hot reload.',
   },
 ];
+
+export type ReleaseNote = { name: string; text: string };
+
+/**
+ * The grid card of a release of several milestones once it has shipped, keyed by release.
+ * Releases of one milestone use that milestone's note instead.
+ */
+export const releaseNotes: Record<string, ReleaseNote> = {
+  '0.1': {
+    name: 'MVP: build and style a desktop app',
+    text: 'Foundations, first pixels, both XAML paths, interaction and styling, as one release.',
+  },
+};
