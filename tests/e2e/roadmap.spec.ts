@@ -6,8 +6,8 @@ import { expectNoHorizontalScroll } from './helpers';
 // The e2e build sets ROADMAP_OFFLINE=1 (see playwright.config.ts), so the page shows
 // exactly this snapshot.
 const snapshot = (
-  JSON.parse(readFileSync('src/data/milestones.snapshot.json', 'utf8')) as Milestone[]
-).sort((a, b) => a.number - b.number);
+  JSON.parse(readFileSync('src/data/roadmap.snapshot.json', 'utf8')) as { milestones: Milestone[] }
+).milestones.sort((a, b) => a.number - b.number);
 
 test.describe('roadmap', () => {
   test.beforeEach(async ({ page }) => {

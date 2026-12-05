@@ -49,7 +49,7 @@ repo.
 | Variable | Used for |
 | --- | --- |
 | `ARTIC_REPO_DIR` | Local checkout of wolfware-labs/artic to sync contributor docs from, instead of cloning. |
-| `ROADMAP_OFFLINE` | When set, the roadmap uses `src/data/milestones.snapshot.json` instead of the GitHub milestones API. |
+| `ROADMAP_OFFLINE` | When set, the roadmap uses `src/data/roadmap.snapshot.json` instead of the GitHub API. |
 | `GITHUB_TOKEN` | Optional token for the milestones API call, to avoid the unauthenticated rate limit. |
 | `PUBLIC_DOCSEARCH_APP_ID`, `PUBLIC_DOCSEARCH_API_KEY`, `PUBLIC_DOCSEARCH_INDEX` | Algolia DocSearch. All three must be set to turn it on; otherwise the docs use Starlight's built-in search. |
 | `PUBLIC_MAILERLITE_ACTION` | MailerLite form endpoint. The newsletter signup only renders when this is set. |

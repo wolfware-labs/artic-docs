@@ -1,8 +1,8 @@
 ---
-import { loadMilestones, milestoneStatus, parseTitle } from '../../lib/milestones';
+import { loadRoadmap, milestoneStatus, parseTitle } from '../../lib/milestones';
 import { milestoneNotes } from '../../data/milestone-notes';
 
-const milestones = await loadMilestones();
+const { milestones } = await loadRoadmap();
 const firstPlanned = milestones.findIndex((m) => milestoneStatus(m) === 'planned');
 
 const items = milestones.map((m, i) => {
