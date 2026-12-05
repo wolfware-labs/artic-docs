@@ -1,5 +1,11 @@
 import snapshot from '../data/roadmap.snapshot.json' with { type: 'json' };
-import { milestoneNotes, releaseNotes, type ReleaseNote } from '../data/milestone-notes';
+import {
+  milestoneNotes,
+  releaseCopy,
+  releaseNotes,
+  type ReleaseCopy,
+  type ReleaseNote,
+} from '../data/milestone-notes';
 
 export type Milestone = {
   number: number;
@@ -266,6 +272,8 @@ export type RoadmapView = {
   after: RoadmapItem[];
   /** Releases of several milestones that shipped before the current one, oldest first. */
   shipped: ShippedRelease[];
+  /** The big card's words for the current release; none until they are written. */
+  copy: ReleaseCopy | undefined;
 };
 
 /** The view the roadmap section renders, in M-code order (not GitHub's numbering). */
@@ -273,6 +281,7 @@ export function roadmapView(
   { milestones, current }: Roadmap,
   notes: Record<number, string> = milestoneNotes,
   releases: Record<string, ReleaseNote> = releaseNotes,
+  copies: Record<string, ReleaseCopy> = releaseCopy,
 ): RoadmapView {
   const items: RoadmapItem[] = [];
   const uncoded: string[] = [];
@@ -309,6 +318,7 @@ export function roadmapView(
     },
     track: items.filter((m) => m.release === current.release),
     shipped: shippedReleases(items, current.release, releases),
+    copy: copies[current.release],
     after: items.filter((m) => m.n > MVP_LAST_CODE),
   };
 }

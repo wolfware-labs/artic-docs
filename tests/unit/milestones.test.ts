@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import snapshot from '../../src/data/roadmap.snapshot.json';
-import { milestoneNotes, mvpHighlights, releaseNotes } from '../../src/data/milestone-notes';
+import { milestoneNotes, releaseCopy, releaseNotes } from '../../src/data/milestone-notes';
 import {
   cardCopy,
   currentRelease,
@@ -315,6 +315,24 @@ describe('roadmapView', () => {
     expect(v.after.map((m) => m.code)).toEqual(['M5', 'M6', 'M7', 'M8', 'M9', 'M10']);
   });
 
+  it("picks the current release's copy", () => {
+    const copy = { pill: 'P', title: 'T', subtitle: 'S', lede: 'L', highlights: [] };
+    const other = { ...copy, title: 'U' };
+    const ms = tracker.map((m) => (parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m));
+    const v = roadmapView(
+      { milestones: ms, current: { release: '0.2', open: 9, closed: 0 } },
+      notes,
+      { '0.1': { name: 'MVP', text: 'x' } },
+      { '0.1': other, '0.2': copy },
+    );
+    expect(v.copy).toBe(copy);
+  });
+
+  it('has no copy for a release with no entry', () => {
+    const v = roadmapView({ milestones: tracker, current }, notes, {}, {});
+    expect(v.copy).toBeUndefined();
+  });
+
   it('shows nothing shipped while 0.1 is current', () => {
     expect(roadmapView({ milestones: tracker, current }, notes).shipped).toEqual([]);
   });
@@ -448,11 +466,16 @@ describe('the committed snapshot', () => {
   });
 });
 
-describe('mvpHighlights', () => {
-  it('lists four boxes, each with a title and a text', () => {
-    expect(mvpHighlights).toHaveLength(4);
-    expect(mvpHighlights[0].title).toBe('XAML: hot reload, then compile');
-    for (const h of mvpHighlights) {
+describe('releaseCopy', () => {
+  it("has the current release's copy", () => {
+    expect(releaseCopy[parseSnapshot(snapshot).current.release]).toBeDefined();
+  });
+
+  it('gives 0.1 its four highlights, each with a title and a text', () => {
+    const { highlights } = releaseCopy['0.1'];
+    expect(highlights).toHaveLength(4);
+    expect(highlights[0].title).toBe('XAML: hot reload, then compile');
+    for (const h of highlights) {
       expect(h.title.trim()).not.toBe('');
       expect(h.text.trim()).not.toBe('');
     }

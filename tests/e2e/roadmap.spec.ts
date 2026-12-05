@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { mvpHighlights } from '../../src/data/milestone-notes';
+import { releaseCopy } from '../../src/data/milestone-notes';
 import {
   contrast,
   expectNoHorizontalScroll,
@@ -71,8 +71,13 @@ test.describe('roadmap', () => {
     await expect(card.locator('.pct')).toHaveText(`${Math.floor((100 * closed) / (open + closed))}%`);
     await expect(card.locator('.closed')).toHaveText(`${closed} of ${open + closed} issues closed`);
     await expect(card.getByRole('img', { name: `${closed} of ${open + closed} issues closed` })).toBeVisible();
-    await expect(card.locator('.highlights li b')).toHaveText(mvpHighlights.map((h) => h.title));
-    await expect(card.locator('.highlights li span')).toHaveText(mvpHighlights.map((h) => h.text));
+    const copy = releaseCopy['0.1'];
+    await expect(page.locator('#roadmap h2')).toHaveText('The road to artic 0.1.');
+    await expect(card.locator('.pill')).toHaveText('MVP · desktop');
+    await expect(card.locator('h3')).toHaveText('Build and style a real desktop app in XAML and Rust.');
+    await expect(card.locator('.sub')).toHaveText('Windows, macOS and Linux.');
+    await expect(card.locator('.highlights li b')).toHaveText(copy.highlights.map((h) => h.title));
+    await expect(card.locator('.highlights li span')).toHaveText(copy.highlights.map((h) => h.text));
   });
 
   test('leaves out the copy the user removed', async ({ page }) => {

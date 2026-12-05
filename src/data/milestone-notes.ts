@@ -16,25 +16,44 @@ export const milestoneNotes: Record<number, string> = {
   11: 'A browser host on WebGPU, with a WebGL2 fallback, text input, accessibility and hot reload.',
 };
 
-/** What 0.1 gives you: the four boxes of the 0.1 card, in order. */
-export const mvpHighlights: { title: string; text: string }[] = [
-  {
-    title: 'XAML: hot reload, then compile',
-    text: 'While you develop, XAML loads at run time and edits show up live. Release builds compile it into Rust.',
+/** The big card's words for the release it tracks; its figures come from the tracker. */
+export type ReleaseCopy = {
+  /** The first sentence of the section's lede. */
+  lede: string;
+  pill: string;
+  title: string;
+  subtitle: string;
+  /** What the release gives you, as boxes in order. */
+  highlights: { title: string; text: string }[];
+};
+
+/** The big card's copy, keyed by release. */
+export const releaseCopy: Record<string, ReleaseCopy> = {
+  '0.1': {
+    lede: '0.1 is the first release you can build a styled desktop app with.',
+    pill: 'MVP · desktop',
+    title: 'Build and style a real desktop app in XAML and Rust.',
+    subtitle: 'Windows, macOS and Linux.',
+    highlights: [
+      {
+        title: 'XAML: hot reload, then compile',
+        text: 'While you develop, XAML loads at run time and edits show up live. Release builds compile it into Rust.',
+      },
+      {
+        title: 'Real input',
+        text: 'Button, TextBox with IME, ScrollViewer, focus, routed events.',
+      },
+      {
+        title: 'MVVM',
+        text: 'Typed bindings, the ViewModel derive, commands, key bindings.',
+      },
+      {
+        title: 'Your own styles',
+        text: 'Selectors, setters, resources, pseudo-classes. Restyle on hot reload.',
+      },
+    ],
   },
-  {
-    title: 'Real input',
-    text: 'Button, TextBox with IME, ScrollViewer, focus, routed events.',
-  },
-  {
-    title: 'MVVM',
-    text: 'Typed bindings, the ViewModel derive, commands, key bindings.',
-  },
-  {
-    title: 'Your own styles',
-    text: 'Selectors, setters, resources, pseudo-classes. Restyle on hot reload.',
-  },
-];
+};
 
 export type ReleaseNote = { name: string; text: string };
 

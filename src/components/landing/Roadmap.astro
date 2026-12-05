@@ -11,9 +11,8 @@ import {
   roadmapView,
   type MilestoneStatus,
 } from '../../lib/milestones';
-import { mvpHighlights } from '../../data/milestone-notes';
 
-const { current, track, after, shipped } = roadmapView(await loadRoadmap());
+const { current, track, after, shipped, copy } = roadmapView(await loadRoadmap());
 const span = track.length > 0 ? `${track[0].code} to ${track[track.length - 1].code}` : '';
 const closedCopy = `${current.closed} of ${current.total} issues closed`;
 const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
@@ -24,10 +23,10 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
     <header class="head">
       <div class="intro">
         <p class="eyebrow">Roadmap</p>
-        <h2 id="roadmap-title">The road to artic 0.1.</h2>
+        <h2 id="roadmap-title">The road to artic {current.release}.</h2>
         <p class="one">
-          0.1 is the first release you can build a styled desktop app with. 0.1 is milestones {span}, every issue
-          labelled {releaseLabel(current.release)}. The bars move as issues close.
+          {copy && `${copy.lede} `}{current.release} is milestones {span}, every issue labelled
+          {releaseLabel(current.release)}. The bars move as issues close.
         </p>
       </div>
       <ul class="legend">
@@ -42,15 +41,19 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
       </ul>
     </header>
 
-    <article class="release" aria-labelledby="release-title">
+    <article
+      class="release"
+      aria-labelledby={copy ? 'release-title' : undefined}
+      aria-label={copy ? undefined : `artic ${current.release}`}
+    >
       <div class="top">
         <div class="what">
           <p class="badge">
             <span class="ver">{current.release}</span>
-            <span class="pill">MVP · desktop</span>
+            {copy && <span class="pill">{copy.pill}</span>}
           </p>
-          <h3 id="release-title">Build and style a real desktop app in XAML and Rust.</h3>
-          <p class="sub">Windows, macOS and Linux.</p>
+          {copy && <h3 id="release-title">{copy.title}</h3>}
+          {copy && <p class="sub">{copy.subtitle}</p>}
         </div>
         <div class="progress">
           <p class="figs">
@@ -63,16 +66,18 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
         </div>
       </div>
 
-      <ul class="highlights">
-        {
-          mvpHighlights.map((h) => (
-            <li>
-              <b>{h.title}</b>
-              <span>{h.text}</span>
-            </li>
-          ))
-        }
-      </ul>
+      {
+        copy && (
+          <ul class="highlights">
+            {copy.highlights.map((h) => (
+              <li>
+                <b>{h.title}</b>
+                <span>{h.text}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      }
 
       <ol class="track" style={`--count: ${track.length}`}>
         {
