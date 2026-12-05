@@ -1,9 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { msUntilDevice, type Device } from '../../src/components/landing/hero-script';
 import { expectNoHorizontalScroll } from './helpers';
 
 const device = '.hero .hd';
 const button = '.hero .hd-btn';
 const code = '.hero .hd-code';
+
+// Time for the loop to reach a device (from the page load, or from another device), plus
+// room for a slow machine.
+const until = (frame: Device, from?: Device) => ({ timeout: msUntilDevice(frame, from) + 4000 });
 
 test.describe('hero demo', () => {
   test.use({ viewport: { width: 1600, height: 900 } });
@@ -15,26 +20,42 @@ test.describe('hero demo', () => {
 
     await expect(page.locator(code)).toContainText('Content="Log in"', { timeout: 6000 });
     await expect(page.locator(button)).toHaveText('Log in');
-    await expect(page.locator(device)).toHaveAttribute('data-device', 'phone', { timeout: 4000 });
+    await expect(page.locator(device)).toHaveAttribute('data-device', 'phone', until('phone'));
   });
 
   test('the device switch highlights the current frame', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.hero .hd-switch .on')).toHaveText('Desktop');
-    await expect(page.locator(device)).toHaveAttribute('data-device', 'phone', { timeout: 8000 });
+    await expect(page.locator(device)).toHaveAttribute('data-device', 'phone', until('phone'));
     await expect(page.locator('.hero .hd-switch .on')).toHaveText('Phone');
   });
 
-  test('the switch lists web as coming soon and never lands on it', async ({ page }) => {
+  test('the loop visits web and comes back to desktop', async ({ page }) => {
+    test.setTimeout(msUntilDevice('web') + 40000);
     await page.goto('/');
-    const web = page.locator('.hero .hd-switch .hd-soon');
-    await expect(web).toContainText('Web');
-    await expect(web.locator('.hd-pill')).toHaveText('SOON');
-    // Through a full pass: desktop, phone, tablet and back to desktop.
-    for (const frame of ['phone', 'tablet', 'desktop']) {
-      await expect(page.locator(device)).toHaveAttribute('data-device', frame, { timeout: 15000 });
-      await expect(web).not.toHaveClass(/\bon\b/);
-    }
+    await expect(page.locator(device)).toHaveAttribute('data-device', 'web', until('web'));
+    await expect(page.locator('.hero .hd-switch .on')).toHaveText('Web');
+    await expect(page.locator(device)).toHaveAttribute('data-device', 'desktop', until('desktop', 'web'));
+    await expect(page.locator('.hero .hd-switch .on')).toHaveText('Desktop');
+  });
+
+  test('shows a browser bar with an address on web', async ({ page }) => {
+    test.setTimeout(msUntilDevice('web') + 20000);
+    await page.goto('/');
+    await expect(page.locator(device)).toHaveAttribute('data-device', 'web', until('web'));
+    await expect(page.locator('.hero .hd-screen .hd-browser .hd-address')).toHaveText('localhost:8080');
+  });
+
+  test('no longer marks web as coming soon', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.hero .hd-soon')).toHaveCount(0);
+    expect(await page.locator('body').innerText()).not.toContain('SOON');
+    await expect(page.locator('.hero .hd-switch span:not(.hd-thumb)')).toHaveText([
+      'Desktop',
+      'Phone',
+      'Tablet',
+      'Web',
+    ]);
   });
 
   test('states the goal in the title, and the meta description repeats the subtitle', async ({ page }) => {
@@ -72,11 +93,11 @@ for (const width of [1920, 1600, 1536, 1366, 1280, 1120]) {
     test.use({ viewport: { width, height: 900 } });
 
     test('the editor card never covers the hero copy, in any frame', async ({ page }) => {
-      test.setTimeout(30000);
+      test.setTimeout(msUntilDevice('web') + 20000);
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
-      for (const frame of ['desktop', 'phone', 'tablet']) {
-        await expect(page.locator(device)).toHaveAttribute('data-device', frame, { timeout: 15000 });
+      for (const frame of ['desktop', 'phone', 'tablet', 'web'] as const) {
+        await expect(page.locator(device)).toHaveAttribute('data-device', frame, until(frame));
         // Let the frame finish its morph before measuring.
         await page.waitForTimeout(900);
         const gap = await page.evaluate(() => {
@@ -106,10 +127,13 @@ test.describe('hero demo with reduced motion', () => {
 test.describe('hero demo on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('never scrolls the page sideways, even as a phone frame', async ({ page }) => {
+  test('never scrolls the page sideways, in any frame', async ({ page }) => {
+    test.setTimeout(msUntilDevice('web') + 20000);
     await page.goto('/');
     await expectNoHorizontalScroll(page);
-    await expect(page.locator(device)).toHaveAttribute('data-device', 'phone', { timeout: 8000 });
-    await expectNoHorizontalScroll(page);
+    for (const frame of ['phone', 'tablet', 'web'] as const) {
+      await expect(page.locator(device)).toHaveAttribute('data-device', frame, until(frame));
+      await expectNoHorizontalScroll(page);
+    }
   });
 });

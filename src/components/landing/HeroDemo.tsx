@@ -1,45 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import './hero-demo.css';
-
-type Device = 'desktop' | 'phone' | 'tablet';
-type Field = 'spacing' | 'content' | 'classes';
-type Values = Record<Field, string>;
-
-const START: Values = { spacing: '8', content: 'Sign in', classes: 'primary' };
-const DEVICES: Device[] = ['desktop', 'phone', 'tablet'];
-const DEVICE_LABEL: Record<Device, string> = { desktop: 'Desktop', phone: 'Phone', tablet: 'Tablet' };
-
-type Step =
-  | { kind: 'type'; field: Field; to: string }
-  | { kind: 'device'; to: Device }
-  | { kind: 'wait'; ms: number };
-
-// One loop of the demo: edit, watch the window follow, move to the next device.
-const SCRIPT: Step[] = [
-  { kind: 'wait', ms: 1400 },
-  { kind: 'type', field: 'content', to: 'Log in' },
-  { kind: 'wait', ms: 1100 },
-  { kind: 'device', to: 'phone' },
-  { kind: 'wait', ms: 2000 },
-  { kind: 'type', field: 'classes', to: 'accent' },
-  { kind: 'wait', ms: 1100 },
-  { kind: 'device', to: 'tablet' },
-  { kind: 'wait', ms: 2000 },
-  { kind: 'type', field: 'spacing', to: '16' },
-  { kind: 'wait', ms: 1100 },
-  { kind: 'device', to: 'desktop' },
-  { kind: 'wait', ms: 2000 },
-  { kind: 'type', field: 'content', to: 'Sign in' },
-  { kind: 'type', field: 'classes', to: 'primary' },
-  { kind: 'type', field: 'spacing', to: '8' },
-];
-
-const DELETE_MS = 55;
-const TYPE_MS = 95;
+import {
+  DELETE_MS,
+  DEVICE_LABEL,
+  DEVICES,
+  HOLD_MS,
+  REST_MS,
+  SCRIPT,
+  START,
+  START_DEVICE,
+  TYPE_MS,
+  type Device,
+  type Field,
+  type Values,
+} from './hero-script';
 
 export default function HeroDemo() {
   const [values, setValues] = useState<Values>(START);
-  const [device, setDevice] = useState<Device>('desktop');
+  const [device, setDevice] = useState<Device>(START_DEVICE);
   const [editing, setEditing] = useState<Field | null>(null);
   const [pulse, setPulse] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -87,9 +65,9 @@ export default function HeroDemo() {
               set(step.field, current[step.field]);
               await sleep(TYPE_MS);
             }
-            await sleep(400);
+            await sleep(HOLD_MS);
             setEditing(null);
-            await sleep(300);
+            await sleep(REST_MS);
           }
         }
       }
@@ -117,14 +95,22 @@ export default function HeroDemo() {
       data-device={device}
       ref={root}
       role="img"
-      aria-label="A XAML sign-in view being edited, with the app window updating as it changes, shown on desktop, phone and tablet, with web coming soon."
+      style={{ '--i': DEVICES.indexOf(device) } as CSSProperties}
+      aria-label="A XAML sign-in view being edited, with the app window updating as it changes, shown on desktop, phone, tablet and the web."
     >
       <div className="hd-stage" aria-hidden="true">
         <div className="hd-device">
           <div className="hd-screen">
             {/* Keyed by device so the content fades back in after each change of frame. */}
             <div className="hd-app" key={device}>
-              {device === 'desktop' ? (
+              {device === 'web' ? (
+                <div className="hd-titlebar hd-browser">
+                  <i />
+                  <i />
+                  <i />
+                  <span className="hd-address">localhost:8080</span>
+                </div>
+              ) : device === 'desktop' ? (
                 <div className="hd-titlebar">
                   <i />
                   <i />
@@ -184,10 +170,6 @@ export default function HeroDemo() {
             {DEVICE_LABEL[d]}
           </span>
         ))}
-        {/* No web host yet: listed so it reads as planned, never part of the loop. */}
-        <span className="hd-soon">
-          Web<b className="hd-pill">SOON</b>
-        </span>
       </div>
     </div>
   );
