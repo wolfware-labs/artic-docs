@@ -117,15 +117,16 @@ function isMilestone(m: unknown): m is Milestone {
   );
 }
 
-/** Releases with several coded milestones, in code order: each ships as one card. */
-function bundledReleases(milestones: Milestone[]): string[] {
-  const releases = releasesOf(milestones);
-  const of = (release: string) =>
-    milestones.filter((m) => {
-      const { n } = parseTitle(m.title);
-      return n !== undefined && releaseOf(n) === release;
-    }).length;
-  return releases.filter((release) => of(release) > 1);
+/**
+ * The releases of several coded milestones before `current`, in code order. Each has shipped
+ * (the current release is the first whose label still has open issues) and shows as one card
+ * counted by its label. fetchRoadmap, parseSnapshot and roadmapView all pick them here.
+ */
+function shippedBundles(milestones: Milestone[], current: string): string[] {
+  const each = codedReleases(milestones);
+  return releasesOf(milestones).filter(
+    (r) => releaseOrder(r, current) < 0 && each.filter((x) => x === r).length > 1,
+  );
 }
 
 /** Checks the committed snapshot; a bad one fails the build with the field named. */
@@ -146,11 +147,7 @@ export function parseSnapshot(raw: unknown): Roadmap {
   const { release, open, closed } = current as Record<string, unknown>;
   if (typeof release !== 'string' || !/^\d+\.\d+$/.test(release)) return fail('current.release');
   // The page draws the current release's milestones on its track, so it must have one.
-  const ships = (m: Milestone) => {
-    const { n } = parseTitle(m.title);
-    return n !== undefined && releaseOf(n) === release;
-  };
-  if (!(milestones as Milestone[]).some(ships)) return fail('current.release');
+  if (!codedReleases(milestones as Milestone[]).includes(release)) return fail('current.release');
   if (!isCount(open)) return fail('current.open');
   if (!isCount(closed)) return fail('current.closed');
   if (!Array.isArray(released)) return fail('released');
@@ -159,9 +156,7 @@ export function parseSnapshot(raw: unknown): Roadmap {
   });
   // The page counts each earlier release of several milestones by its label.
   const counted = new Set((released as ReleaseCounts[]).map((r) => r.release));
-  const missing = bundledReleases(milestones as Milestone[]).filter(
-    (r) => releaseOrder(r, release) < 0 && !counted.has(r),
-  );
+  const missing = shippedBundles(milestones as Milestone[], release).filter((r) => !counted.has(r));
   if (missing.length > 0) return fail(`released (no counts for ${missing.join(', ')})`);
   return {
     milestones: [...(milestones as Milestone[])].sort((a, b) => a.number - b.number),
@@ -229,13 +224,18 @@ export async function currentRelease(
   throw new Error('unreachable');
 }
 
-/** The releases the coded milestones ship in, in code order, each once. */
-function releasesOf(milestones: Milestone[]): string[] {
-  const codes = milestones
+/** The release of each coded milestone, in code order: "0.1" for each of M0 to M4, ... */
+function codedReleases(milestones: Milestone[]): string[] {
+  return milestones
     .map((m) => parseTitle(m.title).n)
     .filter((n): n is number => n !== undefined)
-    .sort((a, b) => a - b);
-  return [...new Set(codes.map(releaseOf))];
+    .sort((a, b) => a - b)
+    .map(releaseOf);
+}
+
+/** The releases the coded milestones ship in, in code order, each once. */
+function releasesOf(milestones: Milestone[]): string[] {
+  return [...new Set(codedReleases(milestones))];
 }
 
 type Options = {
@@ -276,8 +276,7 @@ export async function fetchRoadmap({
   const current = await currentRelease(releasesOf(milestones), count);
   // The walk passed each earlier release because its label had no open issue left.
   const released: ReleaseCounts[] = [];
-  for (const release of bundledReleases(milestones)) {
-    if (releaseOrder(release, current.release) >= 0) break;
+  for (const release of shippedBundles(milestones, current.release)) {
     released.push({ release, open: 0, closed: await count(release, 'closed') });
   }
   return { milestones, current, released };
@@ -373,7 +372,8 @@ export function roadmapView(
   }
   items.sort((a, b) => a.n - b.n || a.number - b.number);
   const total = current.open + current.closed;
-  const shipped = shippedReleases(items, current.release, released, releases);
+  const bundles = shippedBundles(milestones, current.release);
+  const shipped = shippedReleases(items, bundles, released, releases);
   // A shipped release card stands for its milestones, so the grid does not repeat them.
   const frozen = new Set(shipped.map((r) => r.release));
   return {
@@ -415,43 +415,41 @@ export function progressCount(m: { closed: number; total: number }): string {
   return `${m.closed} of ${issueCount(m.total)}`;
 }
 
+/** One card per release `shippedBundles` picked, counted by its label. */
 function shippedReleases(
   items: RoadmapItem[],
-  current: string,
+  bundles: string[],
   released: ReleaseCounts[],
   releases: Record<string, ReleaseNote>,
 ): ShippedRelease[] {
   const labels = new Map(released.map((r) => [r.release, r]));
-  const groups = new Map<string, RoadmapItem[]>();
-  for (const m of items) groups.set(m.release, [...(groups.get(m.release) ?? []), m]);
   const uncopied: string[] = [];
-  const shipped = [...groups]
-    .filter(([release, ms]) => ms.length > 1 && releaseOrder(release, current) < 0)
-    .sort(([a], [b]) => releaseOrder(a, b))
-    .map(([release, ms]) => {
-      // Live tracker data can ship a release before its words are written (a second
-      // milestone with a released code), and a GitHub change never fails a build. The
-      // unit tests hold the committed snapshot to having copy for each one.
-      const copy = releases[release] ?? {
-        name: `artic ${release}`,
-        text: ms.map((m) => m.note).filter(Boolean).join(' '),
-      };
-      if (!releases[release]) uncopied.push(release);
-      const query = encodeURIComponent(`label:"${releaseLabel(release)}"`);
-      const [first, last] = [ms[0].code, ms[ms.length - 1].code];
-      // The label decided the release shipped, so its counts are the card's. Live data and
-      // the checked snapshot always carry them; a hand-built roadmap may not.
-      const label = labels.get(release);
-      return {
-        release,
-        code: first === last ? first : `${first}\u2013${last}`,
-        name: copy.name,
-        note: copy.text,
-        closed: label ? label.closed : ms.reduce((n, m) => n + m.closed, 0),
-        total: label ? label.open + label.closed : ms.reduce((n, m) => n + m.total, 0),
-        url: `${REPOSITORY}/issues?q=${query}`,
-      };
-    });
+  const shipped = bundles.map((release) => {
+    // The label decided the release shipped, so its counts are the card's. fetchRoadmap and
+    // parseSnapshot carry them for every release picked here, so none missing is a bug.
+    const label = labels.get(release);
+    if (!label) throw new Error(`roadmap: release ${release} has shipped but has no label counts`);
+    const ms = items.filter((m) => m.release === release);
+    // Live tracker data can ship a release before its words are written (a second
+    // milestone with a released code), and a GitHub change never fails a build. The
+    // unit tests hold the committed snapshot to having copy for each one.
+    const copy = releases[release] ?? {
+      name: `artic ${release}`,
+      text: ms.map((m) => m.note).filter(Boolean).join(' '),
+    };
+    if (!releases[release]) uncopied.push(release);
+    const query = encodeURIComponent(`label:"${releaseLabel(release)}"`);
+    const [first, last] = [ms[0].code, ms[ms.length - 1].code];
+    return {
+      release,
+      code: first === last ? first : `${first}\u2013${last}`,
+      name: copy.name,
+      note: copy.text,
+      closed: label.closed,
+      total: label.open + label.closed,
+      url: `${REPOSITORY}/issues?q=${query}`,
+    };
+  });
   if (uncopied.length > 0) {
     console.warn(
       `roadmap: shipped releases with no card copy, shown with their milestones' notes: ` +

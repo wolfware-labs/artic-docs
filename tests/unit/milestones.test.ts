@@ -358,6 +358,8 @@ describe('roadmapView', () => {
   ];
   const notes = { 1: 'Signals', 10: 'Themes' };
   const current = { release: '0.1', open: 60, closed: 66 };
+  // The label counts fetchRoadmap reads for 0.1 once it has shipped.
+  const shipped01 = { release: '0.1', open: 0, closed: 126 };
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
   it('puts M0 to M4 on the track and M5 to M10 after it, in code order', () => {
@@ -377,7 +379,7 @@ describe('roadmapView', () => {
       m.number === 3 ? { ...m, open: 0, closed: 19 } : m.number === 10 ? { ...m, open: 4, closed: 5 } : m,
     );
     const v = roadmapView(
-      { released: [], milestones: later, current: { release: '0.2', open: 4, closed: 5 } },
+      { released: [shipped01], milestones: later, current: { release: '0.2', open: 4, closed: 5 } },
       notes,
     );
     expect(v.current).toEqual({ release: '0.2', closed: 5, total: 9, percent: 55 });
@@ -390,7 +392,7 @@ describe('roadmapView', () => {
     const other = { ...copy, title: 'U' };
     const ms = tracker.map((m) => (parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m));
     const v = roadmapView(
-      { released: [], milestones: ms, current: { release: '0.2', open: 9, closed: 0 } },
+      { released: [shipped01], milestones: ms, current: { release: '0.2', open: 9, closed: 0 } },
       notes,
       { '0.1': { name: 'MVP', text: 'x' } },
       { '0.1': other, '0.2': copy },
@@ -443,7 +445,11 @@ describe('roadmapView', () => {
       parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
     );
     const v = roadmapView(
-      { released: [], milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      {
+        released: [shipped01, { release: '0.2', open: 0, closed: 11 }],
+        milestones: later,
+        current: { release: '0.3', open: 18, closed: 0 },
+      },
       { ...notes, 12: 'Extras' },
       { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
     );
@@ -482,12 +488,32 @@ describe('roadmapView', () => {
     expect(cardCopy({ status: 'done', ...v.shipped[0] }).count).toBe('124 of 124 issues');
   });
 
+  // fetchRoadmap and parseSnapshot pick the shipped releases with the same rule as the view,
+  // so a roadmap without their label counts is a bug here, never tracker data.
+  it('refuses a shipped release of several milestones with no label counts', () => {
+    const shippedTracker = tracker.map((m) =>
+      parseTitle(m.title).n! <= 4 ? { ...m, open: 0, closed: m.open + m.closed } : m,
+    );
+    const roadmap = {
+      released: [],
+      milestones: shippedTracker,
+      current: { release: '0.2', open: 9, closed: 0 },
+    };
+    expect(() => roadmapView(roadmap, notes, { '0.1': { name: 'MVP', text: 'x' } })).toThrow(
+      'roadmap: release 0.1 has shipped but has no label counts',
+    );
+  });
+
   it('keeps a shipped single-milestone release as its own card', () => {
     const later = tracker.map((m) =>
       parseTitle(m.title).n! <= 5 ? { ...m, open: 0, closed: m.open + m.closed } : m,
     );
     const v = roadmapView(
-      { released: [], milestones: later, current: { release: '0.3', open: 18, closed: 0 } },
+      {
+        released: [shipped01],
+        milestones: later,
+        current: { release: '0.3', open: 18, closed: 0 },
+      },
       notes,
       { '0.1': { name: 'MVP', text: 'Everything in 0.1.' } },
     );
