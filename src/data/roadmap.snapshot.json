@@ -18,7 +18,7 @@
       "number": 3,
       "title": "M2 Both paths",
       "url": "https://github.com/wolfware-labs/artic/milestone/3",
-      "open": 16,
+      "open": 17,
       "closed": 3
     },
     {
@@ -74,13 +74,13 @@
       "number": 11,
       "title": "M8 Web",
       "url": "https://github.com/wolfware-labs/artic/milestone/11",
-      "open": 0,
+      "open": 16,
       "closed": 0
     }
   ],
   "current": {
     "release": "0.1",
-    "open": 60,
+    "open": 61,
     "closed": 66
   }
 }

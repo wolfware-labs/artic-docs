@@ -13,7 +13,7 @@ export const milestoneNotes: Record<number, string> = {
   8: 'Screen readers everywhere, cargo artic new and inspect, RTL, multi-window, sample apps.',
   9: 'Completion, diagnostics and go-to-definition for .xaml, in VS Code and other editors.',
   10: 'A default light and dark theme for every control, transitions, shadows, screen-size classes.',
-  11: 'A browser host: the same app runs in a canvas on the web.',
+  11: 'A browser host on WebGPU, with a WebGL2 fallback, text input, accessibility and hot reload.',
 };
 
 /** What 0.1 gives you: the four boxes of the 0.1 card, in order. */
