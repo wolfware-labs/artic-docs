@@ -16,6 +16,9 @@ const closedCopy = `${progressCount(current)} closed`;
 // One string, so no line break of the markup can drop the space before the label.
 const scope = `${current.release} is ${trackSpan(track)}, every issue labelled ${releaseLabel(current.release)}.`;
 const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
+// A release with no words gets a plain big card with no visible title; its h3 is for
+// screen readers, so the track's h4s still sit under one.
+const title = copy?.title ?? `artic ${current.release}`;
 ---
 
 <section id="roadmap" class="roadmap" aria-labelledby="roadmap-title">
@@ -40,18 +43,14 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
       </ul>
     </header>
 
-    <article
-      class="release"
-      aria-labelledby={copy ? 'release-title' : undefined}
-      aria-label={copy ? undefined : `artic ${current.release}`}
-    >
+    <article class="release" aria-labelledby="release-title">
       <div class="top">
         <div class="what">
           <p class="badge">
             <span class="ver">{current.release}</span>
             {copy && <span class="pill">{copy.pill}</span>}
           </p>
-          {copy && <h3 id="release-title">{copy.title}</h3>}
+          <h3 id="release-title" class:list={[{ 'sr-only': !copy }]}>{title}</h3>
           {copy && <p class="sub">{copy.subtitle}</p>}
         </div>
         <div class="progress">

@@ -70,6 +70,12 @@ const card = (c: Element) => ({
   bar: /role="img"/.test(c.html),
 });
 
+/** Each heading level that comes more than one below the heading before it. */
+function skippedLevels(html: string): string[] {
+  const levels = [...html.matchAll(/<h([1-6])\b/g)].map(([, n]) => Number(n));
+  return levels.flatMap((n, i) => (i > 0 && n > levels[i - 1] + 1 ? [`h${levels[i - 1]} to h${n}`] : []));
+}
+
 async function render(roadmap: Roadmap): Promise<string> {
   data.roadmap = roadmap;
   const { default: Roadmap } = await import('../../src/components/landing/Roadmap.astro');
@@ -94,7 +100,13 @@ describe('the roadmap once 0.1 has shipped and 0.2 has not started', () => {
 
   it('draws a plain card, named for its release, while 0.2 has no words', () => {
     const release = one(html, 'article', 'release');
-    expect(release.attrs['aria-label']).toBe('artic 0.2');
+    // A heading the eye does not need names it, so the track's h4s sit under an h3.
+    expect(release.attrs['aria-labelledby']).toBe('release-title');
+    expect(release.attrs['aria-label']).toBeUndefined();
+    const title = /<h3 id="release-title"([^>]*)>([\s\S]*?)<\/h3>/.exec(release.html);
+    expect(title?.[1]).toBe(' class="sr-only"');
+    expect(text(title![2])).toBe('artic 0.2');
+    expect(skippedLevels(html)).toEqual([]);
     expect(release.html).not.toContain('class="pill"');
     expect(release.html).not.toContain('class="highlights"');
     expect(part(html, 'p', 'one')).toBe(
@@ -175,6 +187,7 @@ describe('the roadmap once every issue is closed', () => {
   });
 
   it('stays on the last release, complete', () => {
+    expect(skippedLevels(html)).toEqual([]);
     expect(text(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(html)![1])).toBe('The road to artic 0.7.');
     expect(part(html, 'span', 'pct')).toBe('100%');
     expect(part(html, 'span', 'closed')).toBe('18 of 18 issues closed');
