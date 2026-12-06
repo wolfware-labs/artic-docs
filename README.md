@@ -150,15 +150,22 @@ opens the pull request with the bot app's token. A patch release of a line
 that is already archived, like 0.1.1 after 0.1.0, does nothing. To run it by hand, start
 "Archive docs" from the Actions tab and enter the version.
 
-### Docs issues for closed framework issues
+### Checking the image locally
 
-When an issue in the framework repo closes, its `docs-sync.yml` sends `docs-needed`
-with the issue number. `.github/workflows/docs-sync.yml` here reads the issue and, if
-it changes what users read, files an issue titled `docs: reflect artic#N` with the
-`docs-sync` label. The body starts with an `<!-- artic-issue: N -->` line, links the
-issue and the pull request that closed it, and asks for a docs change or a close with
-the reason. A docs issue is never filed twice for one number, closed ones included.
-The rule is in `scripts/lib/docs-issue.mjs`:
+```sh
+pnpm build && docker build -t artic-site:dev . && bash scripts/smoke-image.sh artic-site:dev
+```
+
+## Docs issues for closed framework issues
+
+When an issue in the framework repo closes, or gets `docs-workaround` after it closed,
+its `docs-sync.yml` sends `docs-needed` with the issue number.
+`.github/workflows/docs-sync.yml` here reads the issue and, if it changes what users
+read, files an issue titled `docs: reflect artic#N` with the `docs-sync` label. The
+body starts with an `<!-- artic-issue: N -->` line, links the issue and the pull
+request that closed it, and asks for a docs change or a close with the reason. A docs
+issue is never filed twice for one number, closed ones included. The rule is in
+`scripts/lib/docs-issue.mjs`:
 
 - An issue closed as completed files one, unless it is `type:bug`, `type:infra` or
   `type:test`.
@@ -169,19 +176,13 @@ The rule is in `scripts/lib/docs-issue.mjs`:
   only when their `wolfware-labs` membership is public, so team members should keep
   it public; a private membership makes their own closes skip.
 
-A skip shows as a warning on the run. A run that fails files nothing; it opens a
-`docs sync failed` issue with the `docs-sync-failed` label and comments on it for each
-later failure. Keep the `docs-sync` label and the marker line when editing a docs
-issue, since the check for an existing one reads them. To see what would happen for an
-issue without writing anything:
+A skip shows as a warning on the run. A run that fails files no docs issue; it opens a
+`docs sync failed` issue with the `docs-sync-failed` label instead, and comments on it
+for each later failure. Keep the `docs-sync` label and the marker line when editing a
+docs issue, since the check for an existing one reads them. To see what would happen
+for an issue without writing anything:
 
 ```sh
 GITHUB_TOKEN="$(gh auth token)" DOCS_REPO=wolfware-labs/artic-docs ISSUE_NUMBER=417 \
   node scripts/docs-issue.mjs --dry-run
-```
-
-### Checking the image locally
-
-```sh
-pnpm build && docker build -t artic-site:dev . && bash scripts/smoke-image.sh artic-site:dev
 ```
