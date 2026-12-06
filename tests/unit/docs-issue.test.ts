@@ -222,10 +222,9 @@ describe('findDocsIssue', () => {
   });
 
   test('skips a pull request that carries the title or the marker, and still finds the real issue', () => {
-    const doc = own(5);
-    const pr = { number: 1, title: doc.title, body: doc.body, pull_request: { url: 'https://example.test/pr/1' } };
+    const pr = existing(5, { number: 1, pull_request: { url: 'https://example.test/pr/1' } });
     expect(findDocsIssue([pr], 5)).toBeUndefined();
-    expect(findDocsIssue([pr, { number: 2, title: doc.title, body: doc.body }], 5)?.number).toBe(2);
+    expect(findDocsIssue([pr, existing(5)], 5)?.number).toBe(905);
   });
 
   test('does not match a marker inside a longer line', () => {

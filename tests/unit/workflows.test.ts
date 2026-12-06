@@ -197,6 +197,7 @@ describe('workflows', () => {
 // failure reports run one at a time, so two cannot both open an issue.
 describe('docs-sync.yml', () => {
   const sync = workflows.find((w) => w.file === 'docs-sync.yml')!.doc;
+  const reportScript = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
 
   test('queues the runs for one issue number instead of canceling them', () => {
     expect(sync.concurrency?.group).toContain('github.event.client_payload.number');
@@ -217,23 +218,22 @@ describe('docs-sync.yml', () => {
   // seconds after another can miss its issue and open a second one. The REST
   // listing by label reads the issue itself.
   test('finds the open failure issue through the REST listing, not the search index', () => {
-    const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
-    expect(script).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
-    expect(script).not.toContain('gh issue list');
+    expect(reportScript).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
+    expect(reportScript).not.toContain('gh issue list');
   });
 
   // The job makes the issue read, the closer lookup and the create (3 single
-  // requests) and up to MAX_PAGES listing requests, each allowed TIMEOUT_MS.
+  // requests) and up to MAX_PAGES listing requests, each allowed TIMEOUT_MS,
+  // and keeps at least a minute for checkout and setup-node.
   test('the issue job timeout covers its worst-case request budget', () => {
     const budgetSeconds = ((3 + MAX_PAGES) * TIMEOUT_MS) / 1000;
-    expect((sync.jobs.issue['timeout-minutes'] ?? 0) * 60).toBeGreaterThan(budgetSeconds);
+    expect((sync.jobs.issue['timeout-minutes'] ?? 0) * 60).toBeGreaterThanOrEqual(budgetSeconds + 60);
   });
 
   // The issues listing also returns pull requests, so a PR carrying the label
   // must not be taken for the failure issue.
   test('skips pull requests when it looks for the open failure issue', () => {
-    const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
-    expect(script).toContain('[.[] | select(.pull_request == null)][0].number // empty');
+    expect(reportScript).toContain('[.[] | select(.pull_request == null)][0].number // empty');
   });
 
   test('the file-and-read job does not report failures itself', () => {

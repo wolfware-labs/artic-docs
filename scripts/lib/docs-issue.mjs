@@ -113,7 +113,7 @@ export function docsIssue(issue, closer) {
  * marker inside a longer line does not count, since the body also carries the
  * artic title, which anyone can write as another number's marker. The
  * listing also returns pull requests; those never match.
- * @template {{ title?: string, body?: string | null }} T
+ * @template {{ title?: string, body?: string | null, pull_request?: unknown }} T
  * @param {T[]} issues
  * @param {number} number
  * @returns {T | undefined}
