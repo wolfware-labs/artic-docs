@@ -34,7 +34,7 @@ export function issueNumber(text) {
  * reason is fixed text, never the issue's own title or label, so it is safe to
  * print as a workflow command. Throws for what is not an artic issue.
  * @param {Record<string, any>} issue
- * @returns {{ file: true } | { file: false, reason: string }}
+ * @returns {{ file: boolean, reason?: string }}
  */
 export function docsDecision(issue) {
   if (issue.pull_request) throw new Error(`#${issue.number} is a pull request, not an issue`);
@@ -103,8 +103,10 @@ export function docsIssue(issue, closer) {
  * one with the generated title, or with the marker as a whole body line. A
  * marker inside a longer line does not count, since the body also carries the
  * artic title, which anyone can write as another number's marker.
- * @param {{ title?: string, body?: string | null }[]} issues
+ * @template {{ title?: string, body?: string | null }} T
+ * @param {T[]} issues
  * @param {number} number
+ * @returns {T | undefined}
  */
 export function findDocsIssue(issues, number) {
   const title = titleFor(number);
