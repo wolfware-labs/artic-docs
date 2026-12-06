@@ -8,7 +8,7 @@ const mock = {
   '--mock-bg': '#f3f7fa',
   '--mock-ink': '#18293a',
   '--mock-edge': '#c9d6e1',
-  '--mock-hint': '#6f8295',
+  '--mock-hint': '#5c7184',
 };
 
 // A file where one of those hex values means something else, with the reason.

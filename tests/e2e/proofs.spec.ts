@@ -210,6 +210,7 @@ test.describe('proofs', () => {
     expect(await colors('.hero .hd-screen', 'background-color')).toBe(bg);
     expect(await colors('.hero .hd-screen', 'color')).toBe(ink);
     expect(await colors('.hero .hd-field', 'border-top-color')).toBe(edge);
+    expect(await colors('.hero .hd-field', 'color')).toBe(hint);
     expect(await colors('#get-started .window', 'background-color')).toBe(bg);
     expect(await colors('#get-started .window', 'color')).toBe(ink);
   });

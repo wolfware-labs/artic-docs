@@ -185,7 +185,7 @@
   padding: 11px 13px;
   background: #fff;
   font: 400 14px var(--font-body);
-  color: #5c7184;
+  color: var(--mock-hint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
