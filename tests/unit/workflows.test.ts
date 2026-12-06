@@ -218,7 +218,7 @@ describe('docs-sync.yml', () => {
   // listing by label reads the issue itself.
   test('finds the open failure issue through the REST listing, not the search index', () => {
     const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
-    expect(script).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=1"');
+    expect(script).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
     expect(script).not.toContain('gh issue list');
   });
 
@@ -227,6 +227,13 @@ describe('docs-sync.yml', () => {
   test('the issue job timeout covers its worst-case request budget', () => {
     const budgetSeconds = ((3 + MAX_PAGES) * TIMEOUT_MS) / 1000;
     expect((sync.jobs.issue['timeout-minutes'] ?? 0) * 60).toBeGreaterThan(budgetSeconds);
+  });
+
+  // The issues listing also returns pull requests, so a PR carrying the label
+  // must not be taken for the failure issue.
+  test('skips pull requests when it looks for the open failure issue', () => {
+    const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
+    expect(script).toContain('[.[] | select(.pull_request == null)][0].number // empty');
   });
 
   test('the file-and-read job does not report failures itself', () => {

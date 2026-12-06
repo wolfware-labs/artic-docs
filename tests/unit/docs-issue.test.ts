@@ -221,6 +221,13 @@ describe('findDocsIssue', () => {
     expect(findDocsIssue([{ number: 1, title: 't', body: '<!-- artic-issue: 123 -->' }], 12)).toBeUndefined();
   });
 
+  test('skips a pull request that carries the title or the marker, and still finds the real issue', () => {
+    const doc = own(5);
+    const pr = { number: 1, title: doc.title, body: doc.body, pull_request: { url: 'https://example.test/pr/1' } };
+    expect(findDocsIssue([pr], 5)).toBeUndefined();
+    expect(findDocsIssue([pr, { number: 2, title: doc.title, body: doc.body }], 5)?.number).toBe(2);
+  });
+
   test('does not match a marker inside a longer line', () => {
     const body = 'see <!-- artic-issue: 12 --> here';
     expect(findDocsIssue([{ number: 1, title: 't', body }], 12)).toBeUndefined();

@@ -65,7 +65,7 @@ jobs:
     steps:
       - name: Report the failure
         run: |
-          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=1" --jq '.[0].number // empty') || exit 1
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100" --jq '[.[] | select(.pull_request == null)][0].number // empty') || exit 1
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
           else

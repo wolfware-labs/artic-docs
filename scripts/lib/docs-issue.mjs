@@ -111,7 +111,8 @@ export function docsIssue(issue, closer) {
  * The docs issue already filed for artic issue `number`, open or closed: the
  * one with the generated title, or with the marker as a whole body line. A
  * marker inside a longer line does not count, since the body also carries the
- * artic title, which anyone can write as another number's marker.
+ * artic title, which anyone can write as another number's marker. The
+ * listing also returns pull requests; those never match.
  * @template {{ title?: string, body?: string | null }} T
  * @param {T[]} issues
  * @param {number} number
@@ -122,8 +123,9 @@ export function findDocsIssue(issues, number) {
   const marker = markerFor(number);
   return issues.find(
     (issue) =>
-      issue.title === title ||
-      (issue.body ?? '').split('\n').some((line) => line.replace(/\r$/, '') === marker),
+      !issue.pull_request &&
+      (issue.title === title ||
+        (issue.body ?? '').split('\n').some((line) => line.replace(/\r$/, '') === marker)),
   );
 }
 
