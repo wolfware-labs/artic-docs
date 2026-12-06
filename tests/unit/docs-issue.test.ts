@@ -1,5 +1,14 @@
 import { describe, expect, test, vi } from 'vitest';
-import { DOCS_LABEL, docsDecision, docsIssue, findDocsIssue, githubApi, issueNumber, syncDocsIssue } from '../../scripts/lib/docs-issue.mjs';
+import {
+  DOCS_LABEL,
+  docsDecision,
+  docsIssue,
+  findDocsIssue,
+  githubApi,
+  issueNumber,
+  oneLine,
+  syncDocsIssue,
+} from '../../scripts/lib/docs-issue.mjs';
 
 describe('issueNumber', () => {
   test.each([
@@ -131,6 +140,23 @@ describe('docsDecision', () => {
     const title = '::error::pwned';
     const decision = docsDecision(issue({ title, state_reason: 'not_planned' }, ['x::error::label']));
     expect(decision.reason).not.toContain('::');
+  });
+});
+
+describe('oneLine', () => {
+  test.each([
+    ['a line feed', 'a\nb'],
+    ['a carriage return', 'a\rb'],
+    ['a tab', 'a\tb'],
+    ['a bell', 'a\u0007b'],
+    ['a line separator', 'a\u2028b'],
+    ['a paragraph separator', 'a\u2029b'],
+  ])('turns %s into a space', (_name, text) => {
+    expect(oneLine(text)).toBe('a b');
+  });
+
+  test('leaves other text alone', () => {
+    expect(oneLine('::warning:: `x` @y')).toBe('::warning:: `x` @y');
   });
 });
 
@@ -375,13 +401,17 @@ describe('githubApi', () => {
 
   describe('every request', () => {
     const calls = async (token: string | null) => {
-      const { api: a, calls } = api(
-        (url) => (url.endsWith('/graphql') ? { body: { data: { repository: { issue: { timelineItems: { nodes: [] } } } } } } : url.includes('?') ? { body: [] } : { status: 200, body: {} }),
-        token,
-      );
+      const { api: a, calls } = api((url) => {
+        if (url.endsWith('/graphql')) return { body: { data: { repository: { issue: { timelineItems: { nodes: [] } } } } } };
+        if (url.includes('?')) return { body: [] };
+        if (url.endsWith('/artic-docs/issues')) return { status: 201, body: {} };
+        return { body: {} };
+      }, token);
       await a.issue(1);
       await a.closer(1);
       await a.docsIssues();
+      await a.create({ title: 't', body: 'b', labels: [DOCS_LABEL] });
+      expect(calls).toHaveLength(4);
       return calls;
     };
 
@@ -442,6 +472,8 @@ describe('syncDocsIssue', () => {
     const result = await syncDocsIssue({ number: 417, api });
     expect(result).toEqual({ outcome: 'exists', url: 'https://github.com/wolfware-labs/artic-docs/issues/3', warnings: [] });
     expect(api.create).not.toHaveBeenCalled();
+    // The listing comes first, so an issue that exists costs no closer read.
+    expect(api.closer).not.toHaveBeenCalled();
   });
 
   test('skips with the reason and reads nothing more', async () => {

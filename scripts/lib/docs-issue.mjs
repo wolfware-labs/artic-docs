@@ -1,5 +1,8 @@
 import { REPOSITORY } from '../../src/lib/seo.mjs';
 
+/** The `owner/name` of the artic repository. */
+const ARTIC = REPOSITORY.replace('https://github.com/', '');
+
 /** The label that asks for a docs issue whatever the issue's type or close reason. */
 export const DOCS_WORKAROUND = 'docs-workaround';
 
@@ -39,7 +42,7 @@ export function issueNumber(text) {
 export function docsDecision(issue) {
   if (issue.pull_request) throw new Error(`#${issue.number} is a pull request, not an issue`);
   if (typeof issue.html_url !== 'string' || !issue.html_url.startsWith(`${REPOSITORY}/issues/`)) {
-    throw new Error(`#${issue.number} is not an issue of ${REPOSITORY.replace('https://github.com/', '')}`);
+    throw new Error(`#${issue.number} is not an issue of ${ARTIC}`);
   }
   const labels = (issue.labels ?? []).map((label) => String(label.name).toLowerCase());
   if (issue.state !== 'closed') return skip('the issue is still open');
@@ -61,8 +64,14 @@ function skip(reason) {
   return { file: false, reason };
 }
 
-/** Control characters and line or paragraph separators, none of which may reach a one-line code span. */
-const LINE_BREAKERS = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+/**
+ * `text` on one line: control characters and line or paragraph separators
+ * become spaces, so it can sit in a code span or a workflow command.
+ * @param {unknown} text
+ */
+export function oneLine(text) {
+  return String(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ');
+}
 
 /** The title of the docs issue for artic issue `number`. */
 const titleFor = (number) => `docs: reflect artic#${number}`;
@@ -77,7 +86,7 @@ const markerFor = (number) => `<!-- artic-issue: ${number} -->`;
  * @param {string} text
  */
 function codeSpan(text) {
-  return `\`${String(text).replace(LINE_BREAKERS, ' ').replaceAll('`', '')}\``;
+  return `\`${oneLine(text).replaceAll('`', '')}\``;
 }
 
 /**
@@ -119,9 +128,6 @@ export function findDocsIssue(issues, number) {
 }
 
 const API = 'https://api.github.com';
-
-/** The `owner/name` of the artic repository. */
-const ARTIC = REPOSITORY.replace('https://github.com/', '');
 
 /** The most pages of docs issues read before giving up, so a broken Link header cannot loop. */
 const MAX_PAGES = 50;

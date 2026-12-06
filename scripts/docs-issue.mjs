@@ -1,10 +1,7 @@
 // Files a docs issue for a closed artic issue. Run by .github/workflows/docs-sync.yml
 // with ISSUE_NUMBER, DOCS_REPO and GITHUB_TOKEN set; `--dry-run` reads everything
 // and writes nothing. Skips and warnings print as annotations on the run.
-import { githubApi, issueNumber, syncDocsIssue } from './lib/docs-issue.mjs';
-
-/** One line of annotation text: a line break would end the workflow command early. */
-const oneLine = (text) => String(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ');
+import { githubApi, issueNumber, oneLine, syncDocsIssue } from './lib/docs-issue.mjs';
 
 try {
   const number = issueNumber(process.env.ISSUE_NUMBER);
