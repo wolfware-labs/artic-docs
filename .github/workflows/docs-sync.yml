@@ -43,8 +43,9 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.client_payload.number }}
           DOCS_REPO: ${{ github.repository }}
 
-  # A failed run files nothing, so say so in one place: a single open issue,
-  # with a comment for each later failed run. It runs apart from the job that
+  # A failed run may have filed its docs issue before it failed, so report it
+  # in one place: a single open issue, with a comment for each later failed
+  # run. It runs apart from the job that
   # reads the issue, with nothing but the permission to write issues, and never
   # beside another report, so two failures cannot both open an issue. It finds
   # the open issue through the REST listing, which reads the issues themselves;
@@ -73,7 +74,7 @@ jobs:
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "docs sync failed" --label docs-sync-failed \
-              --body "A docs sync run failed and filed nothing: $RUN_URL. Rerun it from that page once the cause is fixed." || exit 1
+              --body "A docs sync run failed: $RUN_URL. It may have filed the docs issue before it failed. Check the run's log, and if it did, add the docs-sync label to that issue before rerunning, so the rerun does not file a second one. Rerun it from that page once the cause is fixed." || exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}

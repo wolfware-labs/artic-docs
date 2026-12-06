@@ -247,6 +247,19 @@ describe('docs-sync.yml', () => {
     expect(reportScript).toContain("--jq '.[] | select(.pull_request == null) | .number'");
   });
 
+  // The script throws after creating a docs issue that lacks the label, so a
+  // failed run may have filed one. The tracker's text must not say it did not.
+  test('the failure issue tells the reader to check the run before rerunning', () => {
+    expect(reportScript).not.toContain('filed nothing');
+    expect(reportScript).toContain('may have filed the docs issue');
+    expect(reportScript).toContain('add the docs-sync label to that issue before rerunning');
+  });
+
+  test('the workflow comment does not claim a failed run files nothing', () => {
+    const text = readFileSync(join(workflowDir, 'docs-sync.yml'), 'utf8');
+    expect(text).not.toMatch(/files nothing/);
+  });
+
   test('the file-and-read job does not report failures itself', () => {
     expect(JSON.stringify(sync.jobs.issue.steps)).not.toContain('docs-sync-failed');
   });
