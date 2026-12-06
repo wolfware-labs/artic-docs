@@ -130,10 +130,10 @@ export function findDocsIssue(issues, number) {
 const API = 'https://api.github.com';
 
 /** The most pages of docs issues read before giving up, so a broken Link header cannot loop. */
-const MAX_PAGES = 50;
+export const MAX_PAGES = 50;
 
 /** How long one request may take, as the roadmap fetch allows. */
-const TIMEOUT_MS = 10_000;
+export const TIMEOUT_MS = 10_000;
 
 const CLOSER_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {

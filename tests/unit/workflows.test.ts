@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
+import { MAX_PAGES, TIMEOUT_MS } from '../../scripts/lib/docs-issue.mjs';
 import { tempDirs } from '../temp-dirs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -30,7 +31,7 @@ const actionsDir = join(root, '.github/actions');
 
 type Step = { uses?: string; run?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
 type Concurrency = { group?: string; 'cancel-in-progress'?: boolean };
-type Job = { if?: string; needs?: string | string[]; permissions?: unknown; concurrency?: Concurrency; steps?: Step[] };
+type Job = { if?: string; needs?: string | string[]; permissions?: unknown; concurrency?: Concurrency; steps?: Step[]; 'timeout-minutes'?: number };
 type Workflow = { permissions?: unknown; concurrency?: Concurrency; env?: Record<string, unknown>; jobs: Record<string, Job> };
 
 const workflows = readdirSync(workflowDir)
@@ -219,6 +220,13 @@ describe('docs-sync.yml', () => {
     const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
     expect(script).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=1"');
     expect(script).not.toContain('gh issue list');
+  });
+
+  // The job makes the issue read, the closer lookup and the create (3 single
+  // requests) and up to MAX_PAGES listing requests, each allowed TIMEOUT_MS.
+  test('the issue job timeout covers its worst-case request budget', () => {
+    const budgetSeconds = ((3 + MAX_PAGES) * TIMEOUT_MS) / 1000;
+    expect((sync.jobs.issue['timeout-minutes'] ?? 0) * 60).toBeGreaterThan(budgetSeconds);
   });
 
   test('the file-and-read job does not report failures itself', () => {

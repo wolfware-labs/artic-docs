@@ -20,7 +20,11 @@ concurrency:
 jobs:
   issue:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Worst case in scripts/lib/docs-issue.mjs: 3 single requests (the issue,
+    # its closer, the create) plus MAX_PAGES (50) listing pages, each allowed
+    # TIMEOUT_MS (10 s), is 530 s before checkout and setup-node. 10 minutes
+    # leaves room for both; tests/unit/workflows.test.ts checks the sum.
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
