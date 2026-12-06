@@ -38,10 +38,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.client_payload.number }}
           DOCS_REPO: ${{ github.repository }}
-      # A failed run files nothing, so say so in one place: a single open issue,
-      # with a comment for each later failed run.
+
+  # A failed run files nothing, so say so in one place: a single open issue,
+  # with a comment for each later failed run. It runs apart from the job that
+  # reads the issue, with nothing but the permission to write issues, and queues
+  # behind another report instead of replacing it.
+  report-failure:
+    needs: issue
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    concurrency:
+      group: docs-sync-failed
+      cancel-in-progress: false
+    steps:
       - name: Report the failure
-        if: failure()
         run: |
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label docs-sync-failed --state open --json number --jq '.[0].number') || exit 1
           if [ -n "$open" ]; then

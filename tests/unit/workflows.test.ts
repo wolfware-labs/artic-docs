@@ -29,8 +29,9 @@ const workflowDir = join(root, '.github/workflows');
 const actionsDir = join(root, '.github/actions');
 
 type Step = { uses?: string; run?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
-type Job = { if?: string; needs?: string | string[]; permissions?: unknown; steps?: Step[] };
-type Workflow = { permissions?: unknown; env?: Record<string, unknown>; jobs: Record<string, Job> };
+type Concurrency = { group?: string; 'cancel-in-progress'?: boolean };
+type Job = { if?: string; needs?: string | string[]; permissions?: unknown; concurrency?: Concurrency; steps?: Step[] };
+type Workflow = { permissions?: unknown; concurrency?: Concurrency; env?: Record<string, unknown>; jobs: Record<string, Job> };
 
 const workflows = readdirSync(workflowDir)
   .filter((f) => /\.ya?ml$/.test(f))
@@ -187,6 +188,32 @@ describe('workflows', () => {
 
   test.each(uses)('%s pins %s to a commit', (_file, ref) => {
     expect(ref).toMatch(/^[^@\s]+@[0-9a-f]{40}$/);
+  });
+});
+
+// docs-sync.yml answers a dispatch per issue. Runs for one issue queue behind
+// each other, so a close followed by a label finds the first run's docs issue;
+// a failure report never replaces a queued one either.
+describe('docs-sync.yml', () => {
+  const sync = workflows.find((w) => w.file === 'docs-sync.yml')!.doc;
+
+  test('queues the runs for one issue number instead of cancelling them', () => {
+    expect(sync.concurrency?.group).toContain('github.event.client_payload.number');
+    expect(sync.concurrency?.['cancel-in-progress']).toBe(false);
+  });
+
+  test('reports a failure from a job of its own, with only the permission it needs', () => {
+    const report = sync.jobs['report-failure'];
+    expect(report).toBeDefined();
+    expect([report.needs].flat()).toEqual(['issue']);
+    expect(report.if).toMatch(/\bfailure\(\)/);
+    expect(report.permissions).toEqual({ issues: 'write' });
+    expect(report.concurrency?.group).toBe('docs-sync-failed');
+    expect(report.concurrency?.['cancel-in-progress']).toBe(false);
+  });
+
+  test('the file-and-read job does not report failures itself', () => {
+    expect(JSON.stringify(sync.jobs.issue.steps)).not.toContain('docs-sync-failed');
   });
 });
 
