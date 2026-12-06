@@ -3,6 +3,7 @@ const devices = [
   { name: 'Windows', kind: 'win' },
   { name: 'macOS', kind: 'mac' },
   { name: 'Linux', kind: 'win' },
+  { name: 'Web', kind: 'web' },
   { name: 'iOS', kind: 'phone' },
   { name: 'Android', kind: 'phone' },
 ];
@@ -13,7 +14,9 @@ const devices = [
     {devices.map((d) => (
       <li class={`dev ${d.kind}`}>
         <div class={`screen ${d.kind}`} aria-hidden="true">
-          {d.kind !== 'phone' && <div class="chrome"><i></i><i></i><i></i></div>}
+          {d.kind !== 'phone' && (
+            <div class="chrome"><i></i><i></i><i></i>{d.kind === 'web' && <span class="url"></span>}</div>
+          )}
           <div class="ui">
             <b>Sign in</b>
             <div class="f">{d.kind === 'phone' ? 'you@…' : 'you@example.com'}</div>
@@ -30,7 +33,7 @@ const devices = [
 <style is:global>
   .proofs .devices {
     display: grid;
-    grid-template-columns: 1.25fr 1.25fr 1.1fr 0.55fr 0.55fr;
+    grid-template-columns: repeat(4, 1.15fr) repeat(2, 0.5fr);
     gap: 16px;
     align-items: end;
     margin: 0;
@@ -76,6 +79,13 @@ const devices = [
     width: 7px;
     height: 2px;
     border-radius: 0;
+  }
+  .proofs .screen.web .chrome .url {
+    flex: 1;
+    height: 9px;
+    margin-left: 6px;
+    border-radius: 5px;
+    background: #f3f7fa;
   }
   .proofs .screen.phone {
     padding-top: 10px;

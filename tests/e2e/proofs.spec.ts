@@ -47,6 +47,7 @@ test.describe('proofs', () => {
       'Windows',
       'macOS',
       'Linux',
+      'Web',
       'iOS',
       'Android',
     ]);
