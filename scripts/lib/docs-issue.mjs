@@ -157,9 +157,14 @@ export function githubApi({ fetch, token, docsRepo }) {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'artic-docs-sync' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  /** Sends one request and returns the response, which must carry `status`. */
+  /** Sends one request and returns the response, which must carry `status`; a request that never completes names `what`. */
   async function send(url, init, status, what) {
-    const res = await fetch(url, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let res;
+    try {
+      res = await fetch(url, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (error) {
+      throw new Error(`${what}: ${error.message}`);
+    }
     if (res.status !== status) throw new Error(`GitHub answered ${res.status} for ${what}`);
     return res;
   }

@@ -446,6 +446,18 @@ describe('githubApi', () => {
     });
   });
 
+  test.each([
+    ['a timeout', new DOMException('The operation timed out', 'TimeoutError')],
+    ['a network error', new TypeError('fetch failed')],
+  ])('names the call when the request itself fails with %s', async (_name, failure) => {
+    const rejecting = (async () => {
+      throw failure;
+    }) as unknown as typeof globalThis.fetch;
+    const a = githubApi({ fetch: rejecting, token: 't', docsRepo });
+    await expect(a.issue(417)).rejects.toThrow(`issue 417: ${failure.message}`);
+    await expect(a.docsIssues()).rejects.toThrow(`the docs issue listing: ${failure.message}`);
+  });
+
   test('a failure message never holds the token', async () => {
     const { api: a } = api([{ status: 500 }], 'secret-token');
     const error = await a.issue(1).catch((e: Error) => e);
