@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DOCS_LABEL, docsDecision, docsIssue, findDocsIssue, issueNumber } from '../../scripts/lib/docs-issue.mjs';
+import { DOCS_LABEL, docsDecision, docsIssue, findDocsIssue, githubApi, issueNumber } from '../../scripts/lib/docs-issue.mjs';
 
 describe('issueNumber', () => {
   test.each([
@@ -234,5 +234,179 @@ describe('findDocsIssue', () => {
 
   test('finds none in an empty listing', () => {
     expect(findDocsIssue([], 5)).toBeUndefined();
+  });
+});
+
+// A fake fetch: each call takes the next reply and is recorded.
+type Reply = { status?: number; body?: unknown; link?: string };
+function fakeFetch(replies: Reply[] | ((url: string) => Reply)) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetch = async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    const reply = typeof replies === 'function' ? replies(url) : replies[calls.length - 1];
+    if (!reply) throw new Error(`unexpected request ${calls.length}: ${url}`);
+    return new Response(JSON.stringify(reply.body ?? {}), {
+      status: reply.status ?? 200,
+      headers: reply.link ? { Link: reply.link } : {},
+    });
+  };
+  return { calls, fetch: fetch as unknown as typeof globalThis.fetch };
+}
+
+describe('githubApi', () => {
+  const docsRepo = 'wolfware-labs/artic-docs';
+  const api = (replies: Reply[] | ((url: string) => Reply), token: string | null = 'secret-token') => {
+    const fake = fakeFetch(replies);
+    return { ...fake, api: githubApi({ fetch: fake.fetch, token: token ?? undefined, docsRepo }) };
+  };
+  const next = (url: string) => `<${url}>; rel="next", <${url}>; rel="last"`;
+  const page = (n: number) => `https://api.github.com/repositories/1/issues?labels=docs-sync&state=all&per_page=100&page=${n}`;
+
+  test.each(['a/b/c', 'a b/c', 'nodash', '', 'a/b?x', '../x/y'])('refuses the docs repository %j before any request', (bad) => {
+    const fake = fakeFetch([]);
+    expect(() => githubApi({ fetch: fake.fetch, token: 't', docsRepo: bad })).toThrow(/repository/i);
+    expect(fake.calls).toEqual([]);
+  });
+
+  describe('issue', () => {
+    test('reads the artic issue by number', async () => {
+      const { api: a, calls } = api([{ body: { number: 417 } }]);
+      await expect(a.issue(417)).resolves.toEqual({ number: 417 });
+      expect(calls[0].url).toBe('https://api.github.com/repos/wolfware-labs/artic/issues/417');
+    });
+
+    test.each([404, 403, 500, 301])('throws on a %s answer', async (status) => {
+      const { api: a } = api([{ status, body: {} }]);
+      await expect(a.issue(417)).rejects.toThrow(String(status));
+    });
+  });
+
+  describe('closer', () => {
+    const nodes = (...n: unknown[]) => ({ data: { repository: { issue: { timelineItems: { nodes: n } } } } });
+
+    test('returns the address of the closing pull request', async () => {
+      const { api: a, calls } = api([{ body: nodes({ closer: { url: 'https://github.com/wolfware-labs/artic/pull/430' } }) }]);
+      await expect(a.closer(417)).resolves.toBe('https://github.com/wolfware-labs/artic/pull/430');
+      expect(calls[0].url).toBe('https://api.github.com/graphql');
+      expect(calls[0].init.method).toBe('POST');
+      const sent = JSON.parse(String(calls[0].init.body));
+      expect(sent.variables).toEqual({ owner: 'wolfware-labs', name: 'artic', number: 417 });
+      expect(sent.query).toContain('CLOSED_EVENT');
+    });
+
+    test.each([
+      ['a commit', nodes({ closer: {} })],
+      ['no closer', nodes({ closer: null })],
+      ['no close event', nodes()],
+    ])('returns null for %s', async (_name, body) => {
+      const { api: a } = api([{ body }]);
+      await expect(a.closer(417)).resolves.toBeNull();
+    });
+
+    test.each([
+      ['a non-2xx status', { status: 502, body: {} }],
+      ['an errors array', { body: { errors: [{ message: 'nope' }], data: null } }],
+      ['no data', { body: {} }],
+      ['no issue', { body: { data: { repository: { issue: null } } } }],
+    ])('throws on %s', async (_name, reply) => {
+      const { api: a } = api([reply]);
+      await expect(a.closer(417)).rejects.toThrow();
+    });
+  });
+
+  describe('docsIssues', () => {
+    test('reads the labeled issues, open and closed', async () => {
+      const { api: a, calls } = api([{ body: [{ number: 1 }] }]);
+      await expect(a.docsIssues()).resolves.toEqual([{ number: 1 }]);
+      expect(calls[0].url).toBe('https://api.github.com/repos/wolfware-labs/artic-docs/issues?labels=docs-sync&state=all&per_page=100');
+    });
+
+    test('follows rel="next" across pages', async () => {
+      const { api: a, calls } = api([
+        { body: [{ number: 1 }], link: next(page(2)) },
+        { body: [{ number: 2 }] },
+      ]);
+      await expect(a.docsIssues()).resolves.toEqual([{ number: 1 }, { number: 2 }]);
+      expect(calls.map((c) => c.url)).toEqual([
+        'https://api.github.com/repos/wolfware-labs/artic-docs/issues?labels=docs-sync&state=all&per_page=100',
+        page(2),
+      ]);
+    });
+
+    test('throws instead of reading a 51st page', async () => {
+      const { api: a, calls } = api(() => ({ body: [], link: next(page(2)) }));
+      await expect(a.docsIssues()).rejects.toThrow(/50 pages/);
+      expect(calls).toHaveLength(50);
+    });
+
+    test('throws on a page that is not an array', async () => {
+      const { api: a } = api([{ body: { message: 'x' } }]);
+      await expect(a.docsIssues()).rejects.toThrow(/array/);
+    });
+
+    test('throws on a non-2xx status', async () => {
+      const { api: a } = api([{ status: 500 }]);
+      await expect(a.docsIssues()).rejects.toThrow('500');
+    });
+
+    test('never follows a next link to another host, so the token stays on GitHub', async () => {
+      const { api: a, calls } = api([{ body: [], link: next('https://evil.example/issues?page=2') }]);
+      await expect(a.docsIssues()).rejects.toThrow(/api\.github\.com/);
+      expect(calls).toHaveLength(1);
+    });
+  });
+
+  describe('create', () => {
+    const doc = { title: 'docs: reflect artic#5', body: 'b', labels: ['docs-sync'] };
+
+    test('posts the title, body and labels and returns the new issue', async () => {
+      const { api: a, calls } = api([{ status: 201, body: { number: 9, labels: [{ name: 'docs-sync' }] } }]);
+      await expect(a.create(doc)).resolves.toEqual({ number: 9, labels: [{ name: 'docs-sync' }] });
+      expect(calls[0].url).toBe('https://api.github.com/repos/wolfware-labs/artic-docs/issues');
+      expect(calls[0].init.method).toBe('POST');
+      expect(JSON.parse(String(calls[0].init.body))).toEqual(doc);
+    });
+
+    test.each([200, 403, 422, 500])('throws on a %s answer', async (status) => {
+      const { api: a } = api([{ status, body: {} }]);
+      await expect(a.create(doc)).rejects.toThrow(String(status));
+    });
+  });
+
+  describe('every request', () => {
+    const calls = async (token: string | null) => {
+      const { api: a, calls } = api(
+        (url) => (url.endsWith('/graphql') ? { body: { data: { repository: { issue: { timelineItems: { nodes: [] } } } } } } : url.includes('?') ? { body: [] } : { status: 200, body: {} }),
+        token,
+      );
+      await a.issue(1);
+      await a.closer(1);
+      await a.docsIssues();
+      return calls;
+    };
+
+    test('has the headers, a timeout signal, and the token as a bearer', async () => {
+      for (const { init } of await calls('secret-token')) {
+        const headers = init.headers as Record<string, string>;
+        expect(headers.Accept).toBe('application/vnd.github+json');
+        expect(headers['User-Agent']).toBeTruthy();
+        expect(headers.Authorization).toBe('Bearer secret-token');
+        expect(init.signal).toBeInstanceOf(AbortSignal);
+      }
+    });
+
+    test('sends no Authorization header without a token', async () => {
+      for (const { init } of await calls(null)) {
+        expect(Object.keys(init.headers as object)).not.toContain('Authorization');
+        expect(init.signal).toBeInstanceOf(AbortSignal);
+      }
+    });
+  });
+
+  test('a failure message never holds the token', async () => {
+    const { api: a } = api([{ status: 500 }], 'secret-token');
+    const error = await a.issue(1).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).not.toContain('secret-token');
   });
 });

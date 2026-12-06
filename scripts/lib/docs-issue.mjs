@@ -115,3 +115,108 @@ export function findDocsIssue(issues, number) {
       (issue.body ?? '').split('\n').some((line) => line.replace(/\r$/, '') === marker),
   );
 }
+
+const API = 'https://api.github.com';
+
+/** The `owner/name` of the artic repository. */
+const ARTIC = REPOSITORY.replace('https://github.com/', '');
+
+/** The most pages of docs issues read before giving up, so a broken Link header cannot loop. */
+const MAX_PAGES = 50;
+
+/** How long one request may take, as the roadmap fetch allows. */
+const TIMEOUT_MS = 10_000;
+
+const CLOSER_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      timelineItems(itemTypes: [CLOSED_EVENT], last: 1) {
+        nodes { ... on ClosedEvent { closer { ... on PullRequest { url } } } }
+      }
+    }
+  }
+}`;
+
+/**
+ * The four GitHub calls the sync makes, over an injected `fetch` so tests give
+ * a fake. Every call throws on a status it did not expect.
+ * @param {{ fetch: typeof globalThis.fetch, token?: string, docsRepo: string }} options
+ */
+export function githubApi({ fetch, token, docsRepo }) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(docsRepo ?? '')) {
+    throw new Error(`Invalid docs repository: ${JSON.stringify(docsRepo)}`);
+  }
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'artic-docs-sync' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  /** Sends one request and returns the response, which must carry `status`. */
+  async function send(url, init, status, what) {
+    const res = await fetch(url, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.status !== status) throw new Error(`GitHub answered ${res.status} for ${what}`);
+    return res;
+  }
+
+  return {
+    async issue(number) {
+      const res = await send(`${API}/repos/${ARTIC}/issues/${number}`, {}, 200, `issue ${number}`);
+      return res.json();
+    },
+
+    async closer(number) {
+      const [owner, name] = ARTIC.split('/');
+      const res = await send(
+        `${API}/graphql`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: CLOSER_QUERY, variables: { owner, name, number } }),
+        },
+        200,
+        `the closer of issue ${number}`,
+      );
+      const answer = await res.json();
+      if (Array.isArray(answer.errors) && answer.errors.length) {
+        throw new Error(`GraphQL refused the closer of issue ${number}: ${answer.errors.map((e) => e.message).join('; ')}`);
+      }
+      const nodes = answer.data?.repository?.issue?.timelineItems?.nodes;
+      if (!Array.isArray(nodes)) throw new Error(`GraphQL returned no timeline for issue ${number}`);
+      return nodes[0]?.closer?.url ?? null;
+    },
+
+    async docsIssues() {
+      const issues = [];
+      let url = `${API}/repos/${docsRepo}/issues?labels=${DOCS_LABEL}&state=all&per_page=100`;
+      for (let page = 1; url; page += 1) {
+        if (page > MAX_PAGES) throw new Error(`The docs issue listing runs past ${MAX_PAGES} pages`);
+        const res = await send(url, {}, 200, 'the docs issue listing');
+        const body = await res.json();
+        if (!Array.isArray(body)) throw new Error('The docs issue listing is not an array');
+        issues.push(...body);
+        url = nextLink(res.headers.get('link'));
+      }
+      return issues;
+    },
+
+    async create(issue) {
+      const res = await send(
+        `${API}/repos/${docsRepo}/issues`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(issue) },
+        201,
+        'the new docs issue',
+      );
+      return res.json();
+    },
+  };
+}
+
+/**
+ * The `rel="next"` address of a Link header, or null. It must stay on the API
+ * host: the next request carries the token.
+ * @param {string | null} header
+ */
+function nextLink(header) {
+  const match = /<([^>]*)>;\s*rel="next"/.exec(header ?? '');
+  if (!match) return null;
+  if (!match[1].startsWith(`${API}/`)) throw new Error(`The next page is not on ${API.replace('https://', '')}`);
+  return match[1];
+}
