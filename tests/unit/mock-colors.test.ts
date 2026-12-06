@@ -29,6 +29,7 @@ describe('mock app colors', () => {
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
     for (const [name, hex] of Object.entries(mock)) {
       expect(tokens, name).toMatch(new RegExp(`${name}:\\s*${hex};`, 'i'));
+      expect(tokens.toLowerCase().split(hex).length - 1, hex).toBe(1);
     }
   });
 
@@ -39,8 +40,10 @@ describe('mock app colors', () => {
     expect(Object.values(mock).filter((hex) => text.includes(hex))).toEqual([]);
   });
 
-  it.each(Object.keys(elsewhere))('%s is listed with a reason that holds', (file) => {
+  it.each(Object.keys(elsewhere))('%s is listed with a reason and still writes one of them', (file) => {
     expect(files).toContain(file);
     expect(elsewhere[file]).not.toBe('');
+    const text = readFileSync(file, 'utf8').toLowerCase();
+    expect(Object.values(mock).some((hex) => text.includes(hex))).toBe(true);
   });
 });

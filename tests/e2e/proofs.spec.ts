@@ -183,7 +183,7 @@ test.describe('proofs', () => {
     );
   });
 
-  test('the mock app reads its colors from tokens', async ({ page }) => {
+  test('the mock app is drawn in the token colors wherever the page shows it', async ({ page }) => {
     // A probe element resolves each token to the rgb value a computed style reports.
     const rgb = (name: string) =>
       page.evaluate((n) => {
@@ -207,6 +207,11 @@ test.describe('proofs', () => {
     expect(await colors('#proofs .a11y .screen', 'background-color')).toBe(bg);
     expect(await colors('#proofs .a11y .ui .f', 'border-top-color')).toBe(edge);
     expect(await colors('#proofs .a11y .ui .f', 'color')).toBe(hint);
+    expect(await colors('.hero .hd-screen', 'background-color')).toBe(bg);
+    expect(await colors('.hero .hd-screen', 'color')).toBe(ink);
+    expect(await colors('.hero .hd-field', 'border-top-color')).toBe(edge);
+    expect(await colors('#get-started .window', 'background-color')).toBe(bg);
+    expect(await colors('#get-started .window', 'color')).toBe(ink);
   });
 
   test('claim stacks over evidence when narrow', async ({ page }) => {

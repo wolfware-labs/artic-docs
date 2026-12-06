@@ -70,7 +70,7 @@
   position: relative;
   height: 100%;
   overflow: hidden;
-  background: #f4f8fb;
+  background: var(--mock-bg);
   color: var(--mock-ink);
   border-radius: calc(var(--r) - var(--bezel));
   transition: border-radius var(--morph);
@@ -137,7 +137,7 @@
   margin-left: 6px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #f4f8fb;
+  background: var(--mock-bg);
   font-size: 11px;
   transform: none;
 }
