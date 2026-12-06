@@ -10,7 +10,7 @@ on:
 
 permissions: {}
 
-# One run per issue, queued rather than cancelled, so a close followed by a
+# One run per issue, queued rather than canceled, so a close followed by a
 # label a second later finds the first run's docs issue. A single shared group
 # would keep only one waiting run and drop the rest of a milestone's closes.
 concurrency:
