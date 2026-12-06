@@ -39,15 +39,15 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.client_payload.number }}
           DOCS_REPO: ${{ github.repository }}
 
-  # The open report is found through the REST listing, which reads the issue
-  # itself; `gh issue list` goes through search, which lags a report that ran
-  # seconds before.
   # A failed run files nothing, so say so in one place: a single open issue,
   # with a comment for each later failed run. It runs apart from the job that
   # reads the issue, with nothing but the permission to write issues, and never
-  # beside another report, so two failures cannot both open an issue. GitHub
-  # keeps one pending job per group, so in a burst of failures a waiting report
-  # can be replaced; every failed run still shows in the Actions tab.
+  # beside another report, so two failures cannot both open an issue. It finds
+  # the open issue through the REST listing, which reads the issues themselves;
+  # `gh issue list --label` goes through search, which can miss an issue the
+  # report before it opened seconds earlier. GitHub keeps one pending job per
+  # group, so in a burst of failures a waiting report can be replaced; every
+  # failed run still shows in the Actions tab.
   report-failure:
     needs: issue
     if: failure()

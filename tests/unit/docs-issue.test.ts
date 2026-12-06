@@ -10,6 +10,7 @@ import {
   outcomeLines,
   syncDocsIssue,
 } from '../../scripts/lib/docs-issue.mjs';
+import { articIssue as issue } from '../github-issue.mjs';
 
 describe('issueNumber', () => {
   test.each([
@@ -42,20 +43,6 @@ describe('issueNumber', () => {
   test.each([[undefined], [null]])('rejects %s', (value) => {
     expect(() => issueNumber(value as unknown as string)).toThrow(/issue number/i);
   });
-});
-
-// A REST issue object as GitHub returns it, with only the fields the rule reads.
-const issue = (over: Record<string, unknown> = {}, labels: string[] = []) => ({
-  number: 417,
-  title: 'Document the watch command',
-  html_url: 'https://github.com/wolfware-labs/artic/issues/417',
-  state: 'closed',
-  state_reason: 'completed',
-  user: { login: 'author' },
-  closed_by: { login: 'maintainer' },
-  author_association: 'MEMBER',
-  labels: labels.map((name) => ({ name })),
-  ...over,
 });
 
 describe('docsDecision', () => {
