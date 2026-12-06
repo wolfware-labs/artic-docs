@@ -12,9 +12,7 @@ try {
   });
   const result = await syncDocsIssue({ number, api, dryRun: process.argv.includes('--dry-run') });
 
-  const { lines, code } = outcomeLines(result, number);
-  console.log(lines.join('\n'));
-  process.exitCode = code;
+  console.log(outcomeLines(result, number).join('\n'));
 } catch (error) {
   console.error(error.message);
   process.exit(1);

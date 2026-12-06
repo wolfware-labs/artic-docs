@@ -270,11 +270,12 @@ export async function syncDocsIssue({ number, api, dryRun = false }) {
 }
 
 /**
- * What the script prints for a result, one entry per line, and its exit code.
- * Warnings and skips are annotations (`::warning::`), each flattened to one line.
+ * What the script prints for a result, one entry per line. Every outcome,
+ * a skip included, exits 0. Warnings and skips are annotations
+ * (`::warning::`), each flattened to one line.
  * @param {Awaited<ReturnType<typeof syncDocsIssue>>} result
  * @param {number} number
- * @returns {{ lines: string[], code: number }}
+ * @returns {string[]}
  */
 export function outcomeLines(result, number) {
   const lines = result.warnings.map((warning) => `::warning::${oneLine(warning)}`);
@@ -292,5 +293,5 @@ export function outcomeLines(result, number) {
       lines.push(`Would file "${result.title}" for artic#${number}:`, '', ...String(result.body).split('\n'));
       break;
   }
-  return { lines, code: 0 };
+  return lines;
 }

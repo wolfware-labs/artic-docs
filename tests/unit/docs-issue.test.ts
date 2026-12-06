@@ -560,26 +560,24 @@ describe('outcomeLines', () => {
     ['filed', { outcome: 'filed', url, warnings: [] }, `Filed ${url} for artic#417`],
     ['exists', { outcome: 'exists', url, warnings: [] }, `artic#417 already has ${url}`],
     ['skipped', { outcome: 'skipped', reason: 'the issue is still open', warnings: [] }, '::warning::artic#417 needs no docs issue: the issue is still open'],
-  ])('prints the %s outcome and exits 0', (_name, result, line) => {
-    expect(outcomeLines(result as never, 417)).toEqual({ lines: [line], code: 0 });
+  ])('prints the %s outcome', (_name, result, line) => {
+    expect(outcomeLines(result as never, 417)).toEqual([line]);
   });
 
-  test('would-file prints the title and the body, one line each, and exits 0', () => {
-    const { lines, code } = outcomeLines({ outcome: 'would-file', title: 'docs: reflect artic#417', body: 'a\nb', warnings: [] } as never, 417);
-    expect(code).toBe(0);
+  test('would-file prints the title and the body, one line each', () => {
+    const lines = outcomeLines({ outcome: 'would-file', title: 'docs: reflect artic#417', body: 'a\nb', warnings: [] } as never, 417);
     expect(lines).toEqual(['Would file "docs: reflect artic#417" for artic#417:', '', 'a', 'b']);
   });
 
   test.each(['filed', 'exists', 'would-file'])('puts each warning first, as an annotation on one line, for %s', (outcome) => {
     const result = { outcome, url, title: 't', body: 'b', warnings: ['no link\nsecond ::error::line', 'other'] };
-    const { lines, code } = outcomeLines(result as never, 417);
-    expect(code).toBe(0);
+    const lines = outcomeLines(result as never, 417);
     expect(lines.slice(0, 2)).toEqual(['::warning::no link second ::error::line', '::warning::other']);
     expect(lines.every((l) => !l.includes('\n'))).toBe(true);
   });
 
   test('a skip reason with a line break stays on one annotation line', () => {
-    const { lines } = outcomeLines({ outcome: 'skipped', reason: 'a\nb', warnings: ['w'] } as never, 5);
+    const lines = outcomeLines({ outcome: 'skipped', reason: 'a\nb', warnings: ['w'] } as never, 5);
     expect(lines).toEqual(['::warning::w', '::warning::artic#5 needs no docs issue: a b']);
   });
 });
