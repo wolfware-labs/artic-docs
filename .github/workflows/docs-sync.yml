@@ -39,6 +39,9 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.client_payload.number }}
           DOCS_REPO: ${{ github.repository }}
 
+  # The open report is found through the REST listing, which reads the issue
+  # itself; `gh issue list` goes through search, which lags a report that ran
+  # seconds before.
   # A failed run files nothing, so say so in one place: a single open issue,
   # with a comment for each later failed run. It runs apart from the job that
   # reads the issue, with nothing but the permission to write issues, and never
@@ -58,7 +61,7 @@ jobs:
     steps:
       - name: Report the failure
         run: |
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label docs-sync-failed --state open --json number --jq '.[0].number') || exit 1
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=1" --jq '.[0].number // empty') || exit 1
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
           else

@@ -212,6 +212,15 @@ describe('docs-sync.yml', () => {
     expect(report.concurrency?.['cancel-in-progress']).toBe(false);
   });
 
+  // `gh issue list` reads through GitHub search, which lags: a report that runs
+  // seconds after another can miss its issue and open a second one. The REST
+  // listing by label reads the issue itself.
+  test('finds the open failure issue through the REST listing, not the search index', () => {
+    const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
+    expect(script).toMatch(/gh api [^\n]*issues\?labels=docs-sync-failed/);
+    expect(script).not.toContain('gh issue list');
+  });
+
   test('the file-and-read job does not report failures itself', () => {
     expect(JSON.stringify(sync.jobs.issue.steps)).not.toContain('docs-sync-failed');
   });
