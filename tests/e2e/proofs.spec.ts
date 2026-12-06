@@ -42,15 +42,22 @@ test.describe('proofs', () => {
     ).toBeVisible();
   });
 
+  const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
+
   test('every platform is shown', async ({ page }) => {
-    await expect(page.locator('#proofs .dev small')).toHaveText([
-      'Windows',
-      'macOS',
-      'Linux',
-      'Web',
-      'iOS',
-      'Android',
-    ]);
+    const same = page.locator('#proofs .same');
+    await expect(same.getByRole('list').getByRole('listitem')).toHaveText(platforms);
+    await expect(same.locator('.platforms li')).toHaveText(platforms);
+    const drawn = await same.locator('.stack [data-name]').evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute('data-name')),
+    );
+    expect([...drawn].sort()).toEqual([...platforms].sort());
+  });
+
+  test('the proof keeps its caption', async ({ page }) => {
+    await expect(page.locator('#proofs .same .diff')).toHaveText(
+      "goldensControls are checked against reference images in the renderer's tests.",
+    );
   });
 
   test('the accessibility panel keeps its look', async ({ page }) => {
@@ -82,6 +89,72 @@ test.describe('proofs', () => {
     test(`no horizontal scroll at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/');
+      await expectNoHorizontalScroll(page);
+    });
+  }
+
+  // Both sides of the layout switch (647 and 648 px, the stack container at 599 and 600) and of
+  // the proof grid switch (1100 and 1101).
+  for (const width of [320, 375, 641, 647, 648, 700, 1100, 1101, 1440]) {
+    test(`the platform cards hold their text at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const same = page.locator('#proofs .same');
+      await same.scrollIntoViewIfNeeded();
+      const problems = await same.evaluate((root) => {
+        const out: string[] = [];
+        const stack = root.querySelector('.stack');
+        if (!stack) return ['no .stack in .same'];
+        const walker = document.createTreeWalker(stack, NodeFilter.SHOW_TEXT);
+        let seen = 0;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = (n.textContent ?? '').trim();
+          if (!text) continue;
+          seen += 1;
+          const card = n.parentElement!.closest('[data-name]');
+          if (!card) {
+            out.push(`${text}: in no card`);
+            continue;
+          }
+          const name = card.getAttribute('data-name');
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          const rects = range.getClientRects();
+          if (rects.length !== 1) out.push(`${name} ${text}: ${rects.length} lines`);
+          const r = range.getBoundingClientRect();
+          const c = card.getBoundingClientRect();
+          const tol = 0.5;
+          if (r.left < c.left - tol || r.right > c.right + tol || r.top < c.top - tol || r.bottom > c.bottom + tol) {
+            out.push(`${name} ${text}: outside its card`);
+          }
+          const corners = [
+            [r.left + 1, r.top + 1],
+            [r.right - 1, r.top + 1],
+            [r.left + 1, r.bottom - 1],
+            [r.right - 1, r.bottom - 1],
+          ];
+          for (const [x, y] of corners) {
+            const hit = document.elementFromPoint(x, y)?.closest('[data-name]');
+            if (hit !== card) {
+              out.push(`${name} ${text}: covered by ${hit?.getAttribute('data-name') ?? 'nothing'}`);
+              break;
+            }
+          }
+        }
+        if (seen < 12) out.push(`only ${seen} texts read`);
+        for (const el of stack.querySelectorAll('*')) {
+          const style = getComputedStyle(el);
+          if (style.overflow === 'hidden' && style.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth) {
+            out.push(`${el.textContent?.trim()}: cut inside its own box`);
+          }
+        }
+        const evidence = root.closest('.evidence')!.getBoundingClientRect();
+        const box = stack.getBoundingClientRect();
+        if (box.right > evidence.right + 0.5 || box.left < evidence.left - 0.5) out.push('stack leaves the evidence column');
+        return out;
+      });
+      expect(problems).toEqual([]);
       await expectNoHorizontalScroll(page);
     });
   }
