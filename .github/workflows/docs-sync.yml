@@ -49,9 +49,12 @@ jobs:
   # beside another report, so two failures cannot both open an issue. It finds
   # the open issue through the REST listing, which reads the issues themselves;
   # `gh issue list --label` goes through search, which can miss an issue the
-  # report before it opened seconds earlier. GitHub keeps one pending job per
-  # group, so in a burst of failures a waiting report can be replaced; every
-  # failed run still shows in the Actions tab.
+  # report before it opened seconds earlier. The listing is paginated, so a
+  # tracker past the first 100 issues and pull requests is still found, and
+  # `sed -n 1p` takes the first issue number from all of it: `head` would close
+  # the pipe early and fail gh under `bash -eo pipefail`. GitHub keeps one
+  # pending job per group, so in a burst of failures a waiting report can be
+  # replaced; every failed run still shows in the Actions tab.
   report-failure:
     needs: issue
     if: failure()
@@ -65,7 +68,7 @@ jobs:
     steps:
       - name: Report the failure
         run: |
-          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100" --jq '[.[] | select(.pull_request == null)][0].number // empty') || exit 1
+          open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100" --jq '.[] | select(.pull_request == null) | .number' | sed -n 1p) || exit 1
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
           else

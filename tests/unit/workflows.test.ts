@@ -218,8 +218,19 @@ describe('docs-sync.yml', () => {
   // seconds after another can miss its issue and open a second one. The REST
   // listing by label reads the issue itself.
   test('finds the open failure issue through the REST listing, not the search index', () => {
-    expect(reportScript).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
+    expect(reportScript).toContain('gh api --paginate "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
     expect(reportScript).not.toContain('gh issue list');
+  });
+
+  // One page holds 100 issues and pull requests; a tracker beyond it would be
+  // missed and a duplicate opened, so the listing is paginated. Under
+  // `bash -eo pipefail` a `head` would close the pipe early and fail gh, so the
+  // first number is taken by a reader of all the output.
+  test('reads every page of the listing and takes the first number without closing the pipe', () => {
+    expect(reportScript).toMatch(/--paginate/);
+    expect(reportScript).toMatch(/\| sed -n 1p\)/);
+    expect(reportScript).not.toMatch(/\|\s*head\b/);
+    expect(reportScript).not.toContain('[0]');
   });
 
   // The job makes the issue read, the closer lookup and the create (3 single
@@ -233,7 +244,7 @@ describe('docs-sync.yml', () => {
   // The issues listing also returns pull requests, so a PR carrying the label
   // must not be taken for the failure issue.
   test('skips pull requests when it looks for the open failure issue', () => {
-    expect(reportScript).toContain('[.[] | select(.pull_request == null)][0].number // empty');
+    expect(reportScript).toContain("--jq '.[] | select(.pull_request == null) | .number'");
   });
 
   test('the file-and-read job does not report failures itself', () => {
