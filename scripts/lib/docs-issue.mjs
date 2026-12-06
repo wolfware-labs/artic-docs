@@ -261,3 +261,29 @@ export async function syncDocsIssue({ number, api, dryRun = false }) {
   }
   return { outcome: 'filed', url: created.html_url, warnings };
 }
+
+/**
+ * What the script prints for a result, one entry per line, and its exit code.
+ * Warnings and skips are annotations (`::warning::`), each flattened to one line.
+ * @param {Awaited<ReturnType<typeof syncDocsIssue>>} result
+ * @param {number} number
+ * @returns {{ lines: string[], code: number }}
+ */
+export function outcomeLines(result, number) {
+  const lines = result.warnings.map((warning) => `::warning::${oneLine(warning)}`);
+  switch (result.outcome) {
+    case 'filed':
+      lines.push(`Filed ${result.url} for artic#${number}`);
+      break;
+    case 'exists':
+      lines.push(`artic#${number} already has ${result.url}`);
+      break;
+    case 'skipped':
+      lines.push(`::warning::artic#${number} needs no docs issue: ${oneLine(result.reason)}`);
+      break;
+    case 'would-file':
+      lines.push(`Would file "${result.title}" for artic#${number}:`, '', ...String(result.body).split('\n'));
+      break;
+  }
+  return { lines, code: 0 };
+}

@@ -1,7 +1,7 @@
 // Files a docs issue for a closed artic issue. Run by .github/workflows/docs-sync.yml
 // with ISSUE_NUMBER, DOCS_REPO and GITHUB_TOKEN set; `--dry-run` reads everything
 // and writes nothing. Skips and warnings print as annotations on the run.
-import { githubApi, issueNumber, oneLine, syncDocsIssue } from './lib/docs-issue.mjs';
+import { githubApi, issueNumber, outcomeLines, syncDocsIssue } from './lib/docs-issue.mjs';
 
 try {
   const number = issueNumber(process.env.ISSUE_NUMBER);
@@ -12,21 +12,9 @@ try {
   });
   const result = await syncDocsIssue({ number, api, dryRun: process.argv.includes('--dry-run') });
 
-  for (const warning of result.warnings) console.log(`::warning::${oneLine(warning)}`);
-  switch (result.outcome) {
-    case 'filed':
-      console.log(`Filed ${result.url} for artic#${number}`);
-      break;
-    case 'exists':
-      console.log(`artic#${number} already has ${result.url}`);
-      break;
-    case 'skipped':
-      console.log(`::warning::artic#${number} needs no docs issue: ${oneLine(result.reason)}`);
-      break;
-    case 'would-file':
-      console.log(`Would file "${result.title}" for artic#${number}:\n\n${result.body}`);
-      break;
-  }
+  const { lines, code } = outcomeLines(result, number);
+  console.log(lines.join('\n'));
+  process.exitCode = code;
 } catch (error) {
   console.error(error.message);
   process.exit(1);
