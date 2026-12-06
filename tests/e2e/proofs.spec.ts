@@ -53,6 +53,14 @@ test.describe('proofs', () => {
     ]);
   });
 
+  test('the accessibility panel keeps its look', async ({ page }) => {
+    const a11y = page.locator('#proofs .a11y');
+    await expect(a11y.locator('.screen')).toHaveCSS('background-color', 'rgb(243, 247, 250)');
+    await expect(a11y.locator('.f').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(a11y.locator('.f').first()).toHaveCSS('border-top-color', 'rgb(201, 214, 225)');
+    await expect(a11y.locator('.p')).toHaveCSS('background-color', 'rgb(74, 120, 168)');
+  });
+
   test('the accessibility tree keeps its indentation and the bubble reads aloud', async ({ page }) => {
     const row = page.locator('#proofs .tree .nodes > div').nth(3);
     await expect(row).toHaveCSS('white-space', 'pre');
