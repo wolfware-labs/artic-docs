@@ -193,11 +193,11 @@ describe('workflows', () => {
 
 // docs-sync.yml answers a dispatch per issue. Runs for one issue queue behind
 // each other, so a close followed by a label finds the first run's docs issue;
-// a failure report never replaces a queued one either.
+// failure reports run one at a time, so two cannot both open an issue.
 describe('docs-sync.yml', () => {
   const sync = workflows.find((w) => w.file === 'docs-sync.yml')!.doc;
 
-  test('queues the runs for one issue number instead of cancelling them', () => {
+  test('queues the runs for one issue number instead of canceling them', () => {
     expect(sync.concurrency?.group).toContain('github.event.client_payload.number');
     expect(sync.concurrency?.['cancel-in-progress']).toBe(false);
   });
