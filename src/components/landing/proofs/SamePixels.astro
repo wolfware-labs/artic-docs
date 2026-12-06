@@ -123,7 +123,7 @@ const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
   .proofs .same .ios {
     box-shadow: 0 calc(24 * var(--u)) calc(48 * var(--u)) calc(-16 * var(--u)) #000e;
   }
-  .proofs .same .mac { background: #f3f7fa; }
+  .proofs .same .mac { background: var(--mock-bg); }
   .proofs .same .bar {
     position: relative;
     display: flex;
@@ -180,7 +180,7 @@ const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
     margin-left: calc(2 * var(--u));
     padding-left: calc(10 * var(--u));
     border-radius: calc(9 * var(--u));
-    background: #f3f7fa;
+    background: var(--mock-bg);
     line-height: calc(18 * var(--u));
   }
   .proofs .same .mac .title {
@@ -199,7 +199,7 @@ const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
     display: grid;
     gap: calc(var(--fg) * var(--u));
     width: calc(var(--fw) * var(--u));
-    color: #18293a;
+    color: var(--mock-ink);
   }
   .proofs .same .form b {
     font: 600 calc(var(--ft) * var(--u)) / 1.2 var(--font-body);
@@ -211,11 +211,11 @@ const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
     padding: 0 calc(var(--ffp) * var(--u));
     overflow: hidden;
     white-space: nowrap;
-    border: calc(1 * var(--u)) solid #c9d6e1;
+    border: calc(1 * var(--u)) solid var(--mock-edge);
     border-radius: calc(5 * var(--u));
     background: #fff;
     font: 400 calc(var(--ffs) * var(--u)) / calc((var(--ff) - 2) * var(--u)) var(--font-body);
-    color: #6f8295;
+    color: var(--mock-hint);
   }
   .proofs .same .button {
     height: calc(var(--fb) * var(--u));
@@ -231,7 +231,7 @@ const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
     height: calc(var(--ph) * var(--u));
     border: calc(var(--pb) * var(--u)) solid #2b445a;
     border-radius: calc(var(--pr) * var(--u));
-    background: #f3f7fa;
+    background: var(--mock-bg);
   }
   .proofs .same .android {
     border-color: #22384c;

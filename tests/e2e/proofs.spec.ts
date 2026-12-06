@@ -161,6 +161,54 @@ test.describe('proofs', () => {
     });
   }
 
+  test('the mock sign-in app looks the same in the stack and in the accessibility panel', async ({ page }) => {
+    const look = (selector: string, props: string[]) =>
+      page.locator(selector).first().evaluate((el, names) => {
+        const style = getComputedStyle(el);
+        return names.map((n) => style.getPropertyValue(n));
+      }, props);
+    const fieldProps = ['background-color', 'border-top-color', 'color'];
+    const buttonProps = ['background-color', 'color'];
+    expect(await look('#proofs .same .mac .field', fieldProps)).toEqual(
+      await look('#proofs .a11y .ui .f', fieldProps),
+    );
+    expect(await look('#proofs .same .mac .button', buttonProps)).toEqual(
+      await look('#proofs .a11y .ui .p', buttonProps),
+    );
+    expect(await look('#proofs .same .mac', ['background-color'])).toEqual(
+      await look('#proofs .a11y .screen', ['background-color']),
+    );
+    expect(await look('#proofs .same .mac .form', ['color'])).toEqual(
+      await look('#proofs .a11y .screen', ['color']),
+    );
+  });
+
+  test('the mock app reads its colors from tokens', async ({ page }) => {
+    // A probe element resolves each token to the rgb value a computed style reports.
+    const rgb = (name: string) =>
+      page.evaluate((n) => {
+        const probe = document.createElement('i');
+        probe.style.color = `var(${n}, transparent)`;
+        document.body.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      }, name);
+    const [bg, ink, edge, hint] = await Promise.all(
+      ['--mock-bg', '--mock-ink', '--mock-edge', '--mock-hint'].map(rgb),
+    );
+    expect([bg, ink, edge, hint]).not.toContain('rgba(0, 0, 0, 0)');
+    const colors = (selector: string, prop: string) =>
+      page.locator(selector).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+    expect(await colors('#proofs .same .mac', 'background-color')).toBe(bg);
+    expect(await colors('#proofs .same .mac .form', 'color')).toBe(ink);
+    expect(await colors('#proofs .same .mac .field', 'border-top-color')).toBe(edge);
+    expect(await colors('#proofs .same .mac .field', 'color')).toBe(hint);
+    expect(await colors('#proofs .a11y .screen', 'background-color')).toBe(bg);
+    expect(await colors('#proofs .a11y .ui .f', 'border-top-color')).toBe(edge);
+    expect(await colors('#proofs .a11y .ui .f', 'color')).toBe(hint);
+  });
+
   test('claim stacks over evidence when narrow', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
     const first = page.locator('#proofs .proof').first();

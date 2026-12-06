@@ -71,7 +71,7 @@
   height: 100%;
   overflow: hidden;
   background: #f4f8fb;
-  color: #18293a;
+  color: var(--mock-ink);
   border-radius: calc(var(--r) - var(--bezel));
   transition: border-radius var(--morph);
 }
@@ -151,7 +151,7 @@
   padding: 0 34px 0 20px;
   flex: none;
   font: 600 12px var(--font-body);
-  color: #18293a;
+  color: var(--mock-ink);
 }
 .hd-signal {
   display: flex;
@@ -161,7 +161,7 @@
 }
 .hd-signal b {
   width: 3px;
-  background: #18293a;
+  background: var(--mock-ink);
   border-radius: 1px;
 }
 .hd-signal b:nth-child(1) { height: 4px; }
@@ -180,7 +180,7 @@
   transition: gap 0.3s ease;
 }
 .hd-field {
-  border: 1px solid #c9d6e1;
+  border: 1px solid var(--mock-edge);
   border-radius: 8px;
   padding: 11px 13px;
   background: #fff;
