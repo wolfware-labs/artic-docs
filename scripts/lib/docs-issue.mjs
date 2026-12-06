@@ -220,3 +220,36 @@ function nextLink(header) {
   if (!match[1].startsWith(`${API}/`)) throw new Error(`The next page is not on ${API.replace('https://', '')}`);
   return match[1];
 }
+
+/**
+ * Files the docs issue for artic issue `number`, unless the decision skips it
+ * or one is already filed. With `dryRun` it reads everything and writes
+ * nothing. A closer that cannot be read only costs the pull request link.
+ * @param {{ number: number, api: ReturnType<typeof githubApi>, dryRun?: boolean }} options
+ * @returns {Promise<{ outcome: 'filed' | 'exists' | 'skipped' | 'would-file', reason?: string, url?: string, title?: string, body?: string, warnings: string[] }>}
+ */
+export async function syncDocsIssue({ number, api, dryRun = false }) {
+  const warnings = [];
+  const source = await api.issue(number);
+  const decision = docsDecision(source);
+  if (!decision.file) return { outcome: 'skipped', reason: decision.reason, warnings };
+
+  // Listed before the closer is read: an issue that exists needs no link.
+  const existing = findDocsIssue(await api.docsIssues(), number);
+  if (existing) return { outcome: 'exists', url: existing.html_url, warnings };
+
+  let closer = null;
+  try {
+    closer = await api.closer(number);
+  } catch (error) {
+    warnings.push(`The closing pull request could not be read, so the docs issue has no link to it: ${error.message}`);
+  }
+  const doc = docsIssue(source, closer);
+  if (dryRun) return { outcome: 'would-file', title: doc.title, body: doc.body, warnings };
+
+  const created = await api.create(doc);
+  if (!(created.labels ?? []).some((label) => label.name === DOCS_LABEL)) {
+    throw new Error(`Filed ${created.html_url} but it has no ${DOCS_LABEL} label, so the next run could not find it`);
+  }
+  return { outcome: 'filed', url: created.html_url, warnings };
+}

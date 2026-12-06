@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { DOCS_LABEL, docsDecision, docsIssue, findDocsIssue, githubApi, issueNumber } from '../../scripts/lib/docs-issue.mjs';
+import { describe, expect, test, vi } from 'vitest';
+import { DOCS_LABEL, docsDecision, docsIssue, findDocsIssue, githubApi, issueNumber, syncDocsIssue } from '../../scripts/lib/docs-issue.mjs';
 
 describe('issueNumber', () => {
   test.each([
@@ -408,5 +408,87 @@ describe('githubApi', () => {
     const error = await a.issue(1).catch((e: Error) => e);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).not.toContain('secret-token');
+  });
+});
+
+describe('syncDocsIssue', () => {
+  const PR = 'https://github.com/wolfware-labs/artic/pull/430';
+  // A fake of the four calls githubApi returns, recording each.
+  const fakeApi = (over: Record<string, unknown> = {}) => ({
+    issue: vi.fn(async () => issue({}, ['type:feature'])),
+    closer: vi.fn(async () => PR as string | null),
+    docsIssues: vi.fn(async () => [] as Record<string, unknown>[]),
+    create: vi.fn(async (doc: { labels: string[] }) => ({
+      number: 9,
+      html_url: 'https://github.com/wolfware-labs/artic-docs/issues/9',
+      labels: doc.labels.map((name) => ({ name })),
+    })),
+    ...over,
+  });
+
+  test('files the docs issue it built, with the closing pull request', async () => {
+    const api = fakeApi();
+    const result = await syncDocsIssue({ number: 417, api });
+    expect(result).toEqual({ outcome: 'filed', url: 'https://github.com/wolfware-labs/artic-docs/issues/9', warnings: [] });
+    expect(api.issue).toHaveBeenCalledWith(417);
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.create).toHaveBeenCalledWith(docsIssue(issue({}, ['type:feature']), PR));
+  });
+
+  test('files nothing when a docs issue exists, and says where it is', async () => {
+    const api = fakeApi({
+      docsIssues: vi.fn(async () => [{ title: 'docs: reflect artic#417', body: '', html_url: 'https://github.com/wolfware-labs/artic-docs/issues/3' }]),
+    });
+    const result = await syncDocsIssue({ number: 417, api });
+    expect(result).toEqual({ outcome: 'exists', url: 'https://github.com/wolfware-labs/artic-docs/issues/3', warnings: [] });
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  test('skips with the reason and reads nothing more', async () => {
+    const api = fakeApi({ issue: vi.fn(async () => issue({}, ['type:infra'])) });
+    const result = await syncDocsIssue({ number: 417, api });
+    expect(result.outcome).toBe('skipped');
+    expect(result.reason).toMatch(/type:infra/);
+    expect(api.docsIssues).not.toHaveBeenCalled();
+    expect(api.closer).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  test('a dry run reads everything, writes nothing, and reports what it would file', async () => {
+    const api = fakeApi();
+    const result = await syncDocsIssue({ number: 417, api, dryRun: true });
+    expect(result).toEqual({ outcome: 'would-file', title: 'docs: reflect artic#417', body: docsIssue(issue({}, ['type:feature']), PR).body, warnings: [] });
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  test('files without the pull request link and warns when the closer cannot be read', async () => {
+    const api = fakeApi({ closer: vi.fn(async () => { throw new Error('GitHub answered 502 for the closer'); }) });
+    const result = await syncDocsIssue({ number: 417, api });
+    expect(result.outcome).toBe('filed');
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('502');
+    expect(api.create).toHaveBeenCalledWith(docsIssue(issue({}, ['type:feature']), null));
+  });
+
+  test('files nothing when the listing cannot be read', async () => {
+    const api = fakeApi({ docsIssues: vi.fn(async () => { throw new Error('listing failed'); }) });
+    await expect(syncDocsIssue({ number: 417, api })).rejects.toThrow('listing failed');
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  test('throws when the new issue lacks the docs label, so the next dispatch cannot duplicate unseen', async () => {
+    const api = fakeApi({ create: vi.fn(async () => ({ number: 9, html_url: 'u', labels: [] })) });
+    await expect(syncDocsIssue({ number: 417, api })).rejects.toThrow(/docs-sync/);
+  });
+
+  test('throws when the issue cannot be read', async () => {
+    const api = fakeApi({ issue: vi.fn(async () => { throw new Error('GitHub answered 404 for issue 417'); }) });
+    await expect(syncDocsIssue({ number: 417, api })).rejects.toThrow('404');
+    expect(api.docsIssues).not.toHaveBeenCalled();
+  });
+
+  test('throws for a pull request number', async () => {
+    const api = fakeApi({ issue: vi.fn(async () => issue({ pull_request: {} })) });
+    await expect(syncDocsIssue({ number: 417, api })).rejects.toThrow(/pull request/);
   });
 });
