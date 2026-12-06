@@ -14,6 +14,8 @@
 //   file, when it sits in .github/workflows, is checked.
 // - What a dependency job hands to another job (an artifact, a cache, an
 //   output) is not followed.
+// - An expression is inlined when a `run:` script contains `${{`; one built by
+//   a shell or node script from other input is not seen.
 // - The permission check looks for the word "write" in the job's or the
 //   workflow's permissions.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,7 +28,7 @@ const root = resolve(import.meta.dirname, '../..');
 const workflowDir = join(root, '.github/workflows');
 const actionsDir = join(root, '.github/actions');
 
-type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
+type Step = { uses?: string; run?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
 type Job = { if?: string; needs?: string | string[]; permissions?: unknown; steps?: Step[] };
 type Workflow = { permissions?: unknown; env?: Record<string, unknown>; jobs: Record<string, Job> };
 
@@ -113,6 +115,14 @@ const storesCredentials = (job: Job, actions = localActions) => {
   );
 };
 
+// A `${{ }}` expression written into a run: script is expanded before the shell
+// parses it, so a value an outsider controls (an issue title, a payload field)
+// would run as a command. Values reach scripts through env: instead.
+const inlinesExpression = (job: Job, actions = localActions) => {
+  const { steps, unknown } = expandSteps(job, actions);
+  return unknown || steps.some((s) => (s.run ?? '').includes('${{'));
+};
+
 // The one job allowed to hold a write token after an install: semantic-release
 // pushes the release tag and the GitHub release with github.token.
 const writeAfterInstall = new Set(['deploy.yml:release']);
@@ -160,6 +170,13 @@ describe('workflows', () => {
       }
       const belowAlways = [...upstream].some((id) => /\balways\(\)/.test(workflow.jobs[id].if ?? ''));
       if (belowAlways) expect(job.if ?? '').toMatch(/\balways\(\)|!\s*cancelled\(\)/);
+    },
+  );
+
+  test.each(jobs.map((j) => [`${j.file}:${j.id}`, j] as const))(
+    '%s inlines no expression into a run script',
+    (_name, { job }) => {
+      expect(inlinesExpression(job)).toBe(false);
     },
   );
 
@@ -291,6 +308,27 @@ describe('workflow policy predicates', () => {
   ])('a local action that %s reaches a secret: %s', (_name, holds, actions) => {
     const workflow = { jobs: { job: localJob } } as Workflow;
     expect(holdsSecret(localJob, workflow, actions as Record<string, Step[]>)).toBe(holds);
+  });
+
+  // A value inlined into a run: script is parsed by the shell, so an event field
+  // there is a command injection; the value goes through env: instead.
+  test.each([
+    ['an event field in run', 'run: echo ${{ github.event.client_payload.number }}', true],
+    ['an event field in a multi-line run', "run: |\n          echo start\n          node x.mjs ${{ github.event.issue.title }}", true],
+    ['a value read from env', 'run: node x.mjs "$N"\n        env:\n          N: ${{ github.event.client_payload.number }}', false],
+    ['an expression in an action input', 'uses: x/y@abc\n        with:\n          token: ${{ github.token }}', false],
+    ['no expression', 'run: echo hi', false],
+  ])('a step with %s inlines an expression: %s', (_name, step, inlines) => {
+    const job = jobOf(`jobs:\n  job:\n    steps:\n      - ${step}\n`);
+    expect(inlinesExpression(job)).toBe(inlines);
+  });
+
+  test.each([
+    ['inlines one', true, { './.github/actions/deps': [{ run: 'echo ${{ github.head_ref }}' }] }],
+    ['reads it from env', false, { './.github/actions/deps': [{ run: 'echo "$REF"', env: { REF: '${{ github.head_ref }}' } }] }],
+    ['the test cannot read', true, {}],
+  ])('a local action that %s inlines an expression: %s', (_name, inlines, actions) => {
+    expect(inlinesExpression(localJob, actions as Record<string, Step[]>)).toBe(inlines);
   });
 
   // The loader reads composite actions from action.yml or action.yaml and
