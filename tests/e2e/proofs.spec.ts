@@ -104,6 +104,7 @@ test.describe('proofs', () => {
       await same.scrollIntoViewIfNeeded();
       const problems = await same.evaluate((root) => {
         const out: string[] = [];
+        const tol = 0.5;
         const stack = root.querySelector('.stack');
         if (!stack) return ['no .stack in .same'];
         const walker = document.createTreeWalker(stack, NodeFilter.SHOW_TEXT);
@@ -124,7 +125,6 @@ test.describe('proofs', () => {
           if (rects.length !== 1) out.push(`${name} ${text}: ${rects.length} lines`);
           const r = range.getBoundingClientRect();
           const c = card.getBoundingClientRect();
-          const tol = 0.5;
           if (r.left < c.left - tol || r.right > c.right + tol || r.top < c.top - tol || r.bottom > c.bottom + tol) {
             out.push(`${name} ${text}: outside its card`);
           }
@@ -151,7 +151,9 @@ test.describe('proofs', () => {
         }
         const evidence = root.closest('.evidence')!.getBoundingClientRect();
         const box = stack.getBoundingClientRect();
-        if (box.right > evidence.right + 0.5 || box.left < evidence.left - 0.5) out.push('stack leaves the evidence column');
+        if (box.right > evidence.right + tol || box.left < evidence.left - tol) {
+          out.push('stack leaves the evidence column');
+        }
         return out;
       });
       expect(problems).toEqual([]);

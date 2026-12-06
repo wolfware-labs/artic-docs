@@ -1,17 +1,10 @@
 ---
-const platforms = [
-  { name: 'Windows', kind: 'desk' },
-  { name: 'macOS', kind: 'desk' },
-  { name: 'Linux', kind: 'desk' },
-  { name: 'Web', kind: 'desk' },
-  { name: 'iOS', kind: 'phone' },
-  { name: 'Android', kind: 'phone' },
-];
+const platforms = ['Windows', 'macOS', 'Linux', 'Web', 'iOS', 'Android'];
 ---
 
 <div class="same">
   <ul class="platforms sr-only" role="list">
-    {platforms.map((p) => <li>{p.name}</li>)}
+    {platforms.map((name) => <li>{name}</li>)}
   </ul>
   <div class="stack" aria-hidden="true">
     <div class="card desk windows" data-name="Windows">
@@ -52,7 +45,11 @@ const platforms = [
 
 <style is:global>
   /* Every length in the stack is a number of design units times --u, so a frame that fits at one
-     pixel per unit fits at every width. */
+     pixel per unit fits at every width. Desktops: --dw, --dh size, --bar title bar height, --rad
+     radius, --nm name size, --dot dot and light size, --pad bar padding. Phones: --pw, --ph size, --pb
+     border, --pr radius, --pn name size, --pt space above the name. A card's form: --fw width,
+     --ft title size, --ff field height, --ffs field text, --ffp field padding, --fb button height,
+     --fbs button text, --fg gap. --x and --y place a card in the stack. */
   .proofs .same {
     container: same / inline-size;
   }
