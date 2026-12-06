@@ -257,7 +257,9 @@ export async function syncDocsIssue({ number, api, dryRun = false }) {
 
   const created = await api.create(doc);
   if (!(created.labels ?? []).some((label) => label.name === DOCS_LABEL)) {
-    throw new Error(`Filed ${created.html_url} but it has no ${DOCS_LABEL} label, so the next run could not find it`);
+    throw new Error(
+      `Filed ${created.html_url} without the ${DOCS_LABEL} label, so a later run could not find it: add the ${DOCS_LABEL} label to it before rerunning`,
+    );
   }
   return { outcome: 'filed', url: created.html_url, warnings };
 }

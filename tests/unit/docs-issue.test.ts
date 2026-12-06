@@ -522,8 +522,11 @@ describe('syncDocsIssue', () => {
   });
 
   test('throws when the new issue lacks the docs label, so the next dispatch cannot duplicate unseen', async () => {
-    const api = fakeApi({ create: vi.fn(async () => ({ number: 9, html_url: 'u', labels: [] })) });
-    await expect(syncDocsIssue({ number: 417, api })).rejects.toThrow(/docs-sync/);
+    const filed = 'https://github.com/wolfware-labs/artic-docs/issues/9';
+    const api = fakeApi({ create: vi.fn(async () => ({ number: 9, html_url: filed, labels: [] })) });
+    const error = await syncDocsIssue({ number: 417, api }).catch((e: Error) => e);
+    expect((error as Error).message).toContain(filed);
+    expect((error as Error).message).toMatch(/add the docs-sync label to it before rerunning/);
   });
 
   test('throws when the issue cannot be read', async () => {
