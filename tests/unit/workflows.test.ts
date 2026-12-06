@@ -217,7 +217,7 @@ describe('docs-sync.yml', () => {
   // listing by label reads the issue itself.
   test('finds the open failure issue through the REST listing, not the search index', () => {
     const script = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
-    expect(script).toMatch(/gh api [^\n]*issues\?labels=docs-sync-failed/);
+    expect(script).toContain('gh api "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=1"');
     expect(script).not.toContain('gh issue list');
   });
 
