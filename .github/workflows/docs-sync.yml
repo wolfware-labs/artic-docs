@@ -1,0 +1,55 @@
+name: Docs sync
+
+# Sent by the framework repo when an issue closes (or gets the docs-workaround
+# label after it closed). Files an issue here for the docs writer unless the
+# issue needs no docs; scripts/lib/docs-issue.mjs holds the rule. It reads and
+# files issues only, so it joins no deploy group.
+on:
+  repository_dispatch:
+    types: [docs-needed]
+
+permissions: {}
+
+# One run per issue, queued rather than cancelled, so a close followed by a
+# label a second later finds the first run's docs issue. A single shared group
+# would keep only one waiting run and drop the rest of a milestone's closes.
+concurrency:
+  group: docs-sync-${{ github.event.client_payload.number }}
+  cancel-in-progress: false
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Nothing is installed here, so the job may hold the issues write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: File the docs issue
+        run: node scripts/docs-issue.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.client_payload.number }}
+          DOCS_REPO: ${{ github.repository }}
+      # A failed run files nothing, so say so in one place: a single open issue,
+      # with a comment for each later failed run.
+      - name: Report the failure
+        if: failure()
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label docs-sync-failed --state open --json number --jq '.[0].number') || exit 1
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "docs sync failed" --label docs-sync-failed \
+              --body "A docs sync run failed and filed nothing: $RUN_URL. Rerun it from that page once the cause is fixed." || exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
