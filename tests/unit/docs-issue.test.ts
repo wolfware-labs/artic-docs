@@ -360,6 +360,18 @@ describe('githubApi', () => {
       ]);
     });
 
+    test('follows only rel="next" through a middle page that also links prev, last and first', async () => {
+      const first = 'https://api.github.com/repos/wolfware-labs/artic-docs/issues?labels=docs-sync&state=all&per_page=100';
+      const middle = `<${first}>; rel="prev", <${page(3)}>; rel="next", <${page(3)}>; rel="last", <${first}>; rel="first"`;
+      const { api: a, calls } = api([
+        { body: [{ number: 1 }], link: next(page(2)) },
+        { body: [{ number: 2 }], link: middle },
+        { body: [{ number: 3 }] },
+      ]);
+      await expect(a.docsIssues()).resolves.toEqual([{ number: 1 }, { number: 2 }, { number: 3 }]);
+      expect(calls.map((c) => c.url)).toEqual([first, page(2), page(3)]);
+    });
+
     test('throws instead of reading a 51st page', async () => {
       const { api: a, calls } = api(() => ({ body: [], link: next(page(2)) }));
       await expect(a.docsIssues()).rejects.toThrow(/50 pages/);
