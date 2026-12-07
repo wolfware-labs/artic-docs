@@ -179,9 +179,9 @@ issue is never filed twice for one number, closed ones included. The rule is in
   it public; a private membership makes their own closes skip.
 
 A skip decided here shows as a warning on the run. A close the framework repo does
-not send, such as an outsider closing their own issue or a team member with a
-private membership closing theirs, shows only as a skipped job in that repo's
-Actions tab, with no run here. A run that fails opens a `docs sync failed`
+not send, such as an outsider closing their own issue, shows only as a skipped job
+in that repo's Actions tab, with no run here.
+A run that fails opens a `docs sync failed`
 issue with the `docs-sync-failed` label, and comments on it for later failures; a
 burst of failures can leave some without a comment, but every failed run shows in
 the Actions tab. A failed run may have filed its docs issue before it failed:
