@@ -158,8 +158,10 @@ pnpm build && docker build -t artic-site:dev . && bash scripts/smoke-image.sh ar
 
 ## Docs issues for closed framework issues
 
-When an issue in the framework repo closes, or gets `docs-workaround` after it closed,
-its `docs-sync.yml` sends `docs-needed` with the issue number.
+When an issue in the framework repo closes as completed or with `docs-workaround`, or
+gets `docs-workaround` after it closed, its `docs-sync.yml` sends `docs-needed` with
+the issue number, unless the issue's author closed it, is not on the team, and the
+issue has no `docs-workaround`.
 `.github/workflows/docs-sync.yml` here reads the issue and, if it changes what users
 read, files an issue titled `docs: reflect artic#N` with the `docs-sync` label. The
 body starts with an `<!-- artic-issue: N -->` line, links the issue and the pull
@@ -176,7 +178,10 @@ issue is never filed twice for one number, closed ones included. The rule is in
   only when their `wolfware-labs` membership is public, so team members should keep
   it public; a private membership makes their own closes skip.
 
-A skip shows as a warning on the run. A run that fails opens a `docs sync failed`
+A skip decided here shows as a warning on the run. A close the framework repo does
+not send, such as an outsider closing their own issue or a team member with a
+private membership closing theirs, shows only as a skipped job in that repo's
+Actions tab, with no run here. A run that fails opens a `docs sync failed`
 issue with the `docs-sync-failed` label, and comments on it for later failures; a
 burst of failures can leave some without a comment, but every failed run shows in
 the Actions tab. A failed run may have filed its docs issue before it failed:

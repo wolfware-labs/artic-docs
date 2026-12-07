@@ -12,7 +12,7 @@ export const DOCS_LABEL = 'docs-sync';
 /** The types of issue that never change what users read, `docs-workaround` or not. */
 export const NO_DOCS_TYPES = ['type:infra', 'type:test'];
 
-/** Who counts as the team when the author of an issue closes it themselves. */
+/** Who counts as the team when the author of an issue closes it themselves. artic copies it: see `docsDecision`. */
 const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
 /** The most an issue number can be: GitHub's GraphQL `Int` is 32-bit. */
@@ -36,6 +36,14 @@ export function issueNumber(text) {
  * issue object. Returns `{ file: true }` or `{ file: false, reason }`; every
  * reason is fixed text, never the issue's own title or label, so it is safe to
  * print as a workflow command. Throws for what is not an artic issue.
+ *
+ * The rule is written out in four places: here, this repository's README
+ * ("Docs issues for closed framework issues"), the job `if:` of artic's
+ * `.github/workflows/docs-sync.yml`, and artic's CONTRIBUTING.md ("Issues and
+ * labels"); change all four together. That `if:` must pass every issue this
+ * function files, since a close it stops never arrives here. A change that
+ * makes the rule file more merges in artic first, then here; one that makes
+ * it file less merges here first, then artic's `if:` and CONTRIBUTING.md.
  * @param {Record<string, any>} issue
  * @returns {{ file: boolean, reason?: string }}
  */
