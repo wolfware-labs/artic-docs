@@ -56,7 +56,7 @@ test.describe('proofs', () => {
 
   test('the proof keeps its caption', async ({ page }) => {
     await expect(page.locator('#proofs .same .diff')).toHaveText(
-      'goldensControls are checked against reference images in the renderer's tests.',
+      'goldensControls are checked against reference images on Windows, macOS and Linux.',
     );
   });
 
@@ -75,7 +75,7 @@ test.describe('proofs', () => {
           - listitem: Web
           - listitem: iOS
           - listitem: Android
-        - paragraph: goldens Controls are checked against reference images in the renderer's tests.
+        - paragraph: goldens Controls are checked against reference images on Windows, macOS and Linux.
     `);
   });
 
