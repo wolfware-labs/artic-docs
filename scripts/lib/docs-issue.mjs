@@ -40,10 +40,14 @@ export function issueNumber(text) {
  * The rule is written out in four places: here, this repository's README
  * ("Docs issues for closed framework issues"), the job `if:` of artic's
  * `.github/workflows/docs-sync.yml`, and artic's CONTRIBUTING.md ("Issues and
- * labels"); change all four together. That `if:` must pass every issue this
- * function files, since a close it stops never arrives here. A change that
- * makes the rule file more merges in artic first, then here; one that makes
- * it file less merges here first, then artic's `if:` and CONTRIBUTING.md.
+ * labels"); change all four together. The comment on that `if:` points here
+ * and does not repeat the rule. The `if:` is a pre-filter: it must pass every
+ * close, and every `docs-workaround` label added after a close, whose issue
+ * this function files, since an event it stops never arrives here. It sends
+ * nothing when a type label changes after the close, so an issue the new type
+ * would file gets no docs issue; adding `docs-workaround` files it. A change
+ * that makes the rule file more merges in artic first, then here; one that
+ * makes it file less merges here first, then artic's `if:` and CONTRIBUTING.md.
  * @param {Record<string, any>} issue
  * @returns {{ file: boolean, reason?: string }}
  */
