@@ -1,9 +1,9 @@
 name: Docs sync
 
-# Sent by the framework repo when an issue closes (or gets the docs-workaround
-# label after it closed). Files an issue here for the docs writer unless the
-# issue needs no docs; scripts/lib/docs-issue.mjs holds the rule. It reads and
-# files issues only, so it joins no deploy group.
+# Sent by the framework repo's docs-sync.yml, whose job if: decides which
+# closes it sends; the rule is docsDecision in scripts/lib/docs-issue.mjs.
+# Files an issue here for the docs writer unless the issue needs no docs. It
+# reads and files issues only, so it joins no deploy group.
 on:
   repository_dispatch:
     types: [docs-needed]
