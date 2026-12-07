@@ -176,11 +176,12 @@ issue is never filed twice for one number, closed ones included. The rule is in
   only when their `wolfware-labs` membership is public, so team members should keep
   it public; a private membership makes their own closes skip.
 
-A skip shows as a warning on the run. A run that fails opens a
-`docs sync failed` issue with the `docs-sync-failed` label, and comments on it
-for later failures. The failed run may have filed the docs issue before it failed: check
-its log, and if it did, add the `docs-sync` label to that issue before rerunning; a burst of failures can leave some without a comment, but every
-failed run shows in the Actions tab. Keep the `docs-sync` label and the marker line
+A skip shows as a warning on the run. A run that fails opens a `docs sync failed`
+issue with the `docs-sync-failed` label, and comments on it for later failures; a
+burst of failures can leave some without a comment, but every failed run shows in
+the Actions tab. A failed run may have filed its docs issue before it failed: check
+the run's log, and if it did, add the `docs-sync` label to that issue before
+rerunning, so the rerun does not file a second one. Keep the `docs-sync` label and the marker line
 when editing a docs issue, since the check for an existing one reads them. To see what
 would happen for an issue without writing anything:
 

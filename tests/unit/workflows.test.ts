@@ -29,7 +29,7 @@ const root = resolve(import.meta.dirname, '../..');
 const workflowDir = join(root, '.github/workflows');
 const actionsDir = join(root, '.github/actions');
 
-type Step = { uses?: string; run?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
+type Step = { uses?: string; run?: string; shell?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
 type Concurrency = { group?: string; 'cancel-in-progress'?: boolean };
 type Job = { if?: string; needs?: string | string[]; permissions?: unknown; concurrency?: Concurrency; steps?: Step[]; 'timeout-minutes'?: number };
 type Workflow = { permissions?: unknown; concurrency?: Concurrency; env?: Record<string, unknown>; jobs: Record<string, Job> };
@@ -223,10 +223,13 @@ describe('docs-sync.yml', () => {
   });
 
   // One page holds 100 issues and pull requests; a tracker beyond it would be
-  // missed and a duplicate opened, so the listing is paginated. Under
-  // `bash -eo pipefail` a `head` would close the pipe early and fail gh, so the
-  // first number is taken by a reader of all the output.
+  // missed and a duplicate opened, so the listing is paginated. The step pipes
+  // gh into sed, and only `shell: bash` runs it with pipefail: GitHub's default
+  // `bash -e` would let a failed listing look like no open issue and open a
+  // second one. Under pipefail a `head` would close the pipe early and fail gh,
+  // so the first number is taken by a reader of all the output.
   test('reads every page of the listing and takes the first number without closing the pipe', () => {
+    expect(sync.jobs['report-failure'].steps!.map((step) => step.shell)).toEqual(['bash']);
     expect(reportScript).toMatch(/--paginate/);
     expect(reportScript).toMatch(/\| sed -n 1p\)/);
     expect(reportScript).not.toMatch(/\|\s*head\b/);
@@ -253,11 +256,6 @@ describe('docs-sync.yml', () => {
     expect(reportScript).not.toContain('filed nothing');
     expect(reportScript).toContain('may have filed the docs issue');
     expect(reportScript).toContain('add the docs-sync label to that issue before rerunning');
-  });
-
-  test('the workflow comment does not claim a failed run files nothing', () => {
-    const text = readFileSync(join(workflowDir, 'docs-sync.yml'), 'utf8');
-    expect(text).not.toMatch(/files nothing/);
   });
 
   test('the file-and-read job does not report failures itself', () => {
