@@ -55,7 +55,7 @@ jobs:
   # still found, and `sed -n 1p` takes the first issue number from all of it.
   # `shell: bash` runs the step with pipefail, so a failed listing fails the
   # step instead of reading as no open issue (GitHub's default is `bash -e`);
-  # under pipefail `head` would close the pipe early and fail gh. GitHub keeps
+  # under pipefail `head` can close the pipe early and fail gh. GitHub keeps
   # one pending job per group, so in a burst of failures a waiting report can
   # be replaced; every failed run still shows in the Actions tab.
   report-failure:
@@ -77,7 +77,7 @@ jobs:
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "docs sync failed" --label docs-sync-failed \
-              --body "A docs sync run failed: $RUN_URL. It may have filed the docs issue before it failed. Check the run's log, and if it did, add the docs-sync label to that issue before rerunning, so the rerun does not file a second one. Rerun it from that page once the cause is fixed." || exit 1
+              --body "A docs sync run failed: $RUN_URL. It may have filed the docs issue before it failed. Check the run's log and this repo's open issues titled docs: reflect artic#N, and if it did, add the docs-sync label to that issue before rerunning, so the rerun does not file a second one. Rerun it from that page once the cause is fixed." || exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}

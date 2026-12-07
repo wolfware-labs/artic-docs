@@ -256,6 +256,9 @@ describe('docs-sync.yml', () => {
     expect(reportScript).not.toContain('filed nothing');
     expect(reportScript).toContain('may have filed the docs issue');
     expect(reportScript).toContain('add the docs-sync label to that issue before rerunning');
+    // A create that timed out after GitHub received it logs no URL, so the
+    // reader is sent to the issues as well as the log.
+    expect(reportScript).toContain("this repo's open issues titled docs: reflect artic#N");
   });
 
   test('the file-and-read job does not report failures itself', () => {
