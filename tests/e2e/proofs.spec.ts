@@ -56,8 +56,27 @@ test.describe('proofs', () => {
 
   test('the proof keeps its caption', async ({ page }) => {
     await expect(page.locator('#proofs .same .diff')).toHaveText(
-      "goldensControls are checked against reference images in the renderer's tests.",
+      'goldensControls are checked against reference images in the renderer's tests.',
     );
+  });
+
+  test('screen readers skip the drawn stack', async ({ page }) => {
+    await expect(page.locator('#proofs .proof').nth(1)).toMatchAriaSnapshot(`
+      - article:
+        - /children: equal
+        - heading "Every platform draws the same pixels." [level=3]
+        - paragraph
+        - link
+        - list:
+          - /children: equal
+          - listitem: Windows
+          - listitem: macOS
+          - listitem: Linux
+          - listitem: Web
+          - listitem: iOS
+          - listitem: Android
+        - paragraph: goldens Controls are checked against reference images in the renderer's tests.
+    `);
   });
 
   test('the accessibility panel keeps its look', async ({ page }) => {
@@ -95,7 +114,21 @@ test.describe('proofs', () => {
 
   // Both sides of the layout switch (647 and 648 px, the stack container at 599 and 600) and of
   // the proof grid switch (1100 and 1101).
-  for (const width of [320, 375, 641, 647, 648, 700, 1100, 1101, 1440]) {
+  // The compact layout draws desktops 252 units wide, the wide one 420. The smallest text is the
+  // 9-unit phone text compact and the 10-unit phone field wide, times the scale at that width
+  // (plan table, rounded down by 0.1 px).
+  const layouts: Record<number, { dw: string; minText: number }> = {
+    320: { dw: '252', minText: 6.7 },
+    375: { dw: '252', minText: 8.1 },
+    641: { dw: '252', minText: 8.9 },
+    647: { dw: '252', minText: 8.9 },
+    648: { dw: '420', minText: 8.1 },
+    700: { dw: '420', minText: 8.8 },
+    1100: { dw: '420', minText: 9.9 },
+    1101: { dw: '420', minText: 9.0 },
+    1440: { dw: '420', minText: 9.3 },
+  };
+  for (const width of Object.keys(layouts).map(Number)) {
     test(`the platform cards hold their text at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/');
@@ -158,6 +191,18 @@ test.describe('proofs', () => {
       });
       expect(problems).toEqual([]);
       await expectNoHorizontalScroll(page);
+      const { dw, minText } = layouts[width];
+      const measured = await same.locator('.stack').evaluate((stack) => {
+        let smallest = Infinity;
+        const walker = document.createTreeWalker(stack, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!(n.textContent ?? '').trim()) continue;
+          smallest = Math.min(smallest, parseFloat(getComputedStyle(n.parentElement!).fontSize));
+        }
+        return { dw: getComputedStyle(stack).getPropertyValue('--dw').trim(), smallest };
+      });
+      expect(measured.dw).toBe(dw);
+      expect(measured.smallest).toBeGreaterThanOrEqual(minText);
     });
   }
 
