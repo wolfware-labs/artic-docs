@@ -30,6 +30,14 @@
   /* A shade lighter than the design's #a9c3d3, which falls to 4.45:1 on the brightest ice. */
   --ice-mute: #aec8d7;
 
+  /* The mock sign-in app the landing page draws (hero demo, getting-started window, same-pixels
+     stack, accessibility panel): its surface, text, field edge and hint text. The hint is
+     5.06:1 on white, which passes AA for normal text. */
+  --mock-bg: #f3f7fa;
+  --mock-ink: #18293a;
+  --mock-edge: #c9d6e1;
+  --mock-hint: #5c7184;
+
   --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
   --font-body: 'Barlow', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
