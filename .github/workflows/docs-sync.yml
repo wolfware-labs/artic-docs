@@ -1,0 +1,84 @@
+name: Docs sync
+
+# Sent by the framework repo when an issue closes (or gets the docs-workaround
+# label after it closed). Files an issue here for the docs writer unless the
+# issue needs no docs; scripts/lib/docs-issue.mjs holds the rule. It reads and
+# files issues only, so it joins no deploy group.
+on:
+  repository_dispatch:
+    types: [docs-needed]
+
+permissions: {}
+
+# One run per issue, queued rather than canceled, so a close followed by a
+# label a second later finds the first run's docs issue. A single shared group
+# would keep only one waiting run and drop the rest of a milestone's closes.
+concurrency:
+  group: docs-sync-${{ github.event.client_payload.number }}
+  cancel-in-progress: false
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    # Worst case in scripts/lib/docs-issue.mjs: 3 single requests (the issue,
+    # its closer, the create) plus MAX_PAGES (50) listing pages, each allowed
+    # TIMEOUT_MS (10 s), is 530 s before checkout and setup-node. 10 minutes
+    # leaves at least a minute for both; tests/unit/workflows.test.ts checks it.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Nothing is installed here, so the job may hold the issues write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: File the docs issue
+        run: node scripts/docs-issue.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.client_payload.number }}
+          DOCS_REPO: ${{ github.repository }}
+
+  # Report a failed run in one place: a single open issue, with a comment for
+  # each later failed run. The run may have filed its docs issue before it
+  # failed, so the issue says how to check. This job runs apart from the one
+  # that reads the issue, with nothing but the permission to write issues, and
+  # never beside another report, so two failures cannot both open an issue. It
+  # finds the open issue through the REST listing, which reads the issues
+  # themselves; `gh issue list --label` goes through search, which can miss an
+  # issue the report before it opened seconds earlier. The listing is
+  # paginated, so a tracker past the first 100 issues and pull requests is
+  # still found, and `sed -n 1p` takes the first issue number from all of it.
+  # `shell: bash` runs the step with pipefail, so a failed listing fails the
+  # step instead of reading as no open issue (GitHub's default is `bash -e`);
+  # under pipefail `head` can close the pipe early and fail gh. GitHub keeps
+  # one pending job per group, so in a burst of failures a waiting report can
+  # be replaced; every failed run still shows in the Actions tab.
+  report-failure:
+    needs: issue
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    concurrency:
+      group: docs-sync-failed
+      cancel-in-progress: false
+    steps:
+      - name: Report the failure
+        shell: bash
+        run: |
+          open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100" --jq '.[] | select(.pull_request == null) | .number' | sed -n 1p) || exit 1
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Another failed run: $RUN_URL" || exit 1
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "docs sync failed" --label docs-sync-failed \
+              --body "A docs sync run failed: $RUN_URL. It may have filed the docs issue before it failed. Check the run's log and this repo's open issues titled docs: reflect artic#N, and if it did, add the docs-sync label to that issue before rerunning, so the rerun does not file a second one. Rerun it from that page once the cause is fixed." || exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -14,21 +14,25 @@
 //   file, when it sits in .github/workflows, is checked.
 // - What a dependency job hands to another job (an artifact, a cache, an
 //   output) is not followed.
+// - An expression is inlined when a `run:` script contains `${{`; one built by
+//   a shell or node script from other input is not seen.
 // - The permission check looks for the word "write" in the job's or the
 //   workflow's permissions.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
+import { MAX_PAGES, TIMEOUT_MS } from '../../scripts/lib/docs-issue.mjs';
 import { tempDirs } from '../temp-dirs';
 
 const root = resolve(import.meta.dirname, '../..');
 const workflowDir = join(root, '.github/workflows');
 const actionsDir = join(root, '.github/actions');
 
-type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
-type Job = { if?: string; needs?: string | string[]; permissions?: unknown; steps?: Step[] };
-type Workflow = { permissions?: unknown; env?: Record<string, unknown>; jobs: Record<string, Job> };
+type Step = { uses?: string; run?: string; shell?: string; env?: Record<string, unknown>; with?: Record<string, unknown> };
+type Concurrency = { group?: string; 'cancel-in-progress'?: boolean };
+type Job = { if?: string; needs?: string | string[]; permissions?: unknown; concurrency?: Concurrency; steps?: Step[]; 'timeout-minutes'?: number };
+type Workflow = { permissions?: unknown; concurrency?: Concurrency; env?: Record<string, unknown>; jobs: Record<string, Job> };
 
 const workflows = readdirSync(workflowDir)
   .filter((f) => /\.ya?ml$/.test(f))
@@ -113,6 +117,14 @@ const storesCredentials = (job: Job, actions = localActions) => {
   );
 };
 
+// A `${{ }}` expression written into a run: script is expanded before the shell
+// parses it, so a value an outsider controls (an issue title, a payload field)
+// would run as a command. Values reach scripts through env: instead.
+const inlinesExpression = (job: Job, actions = localActions) => {
+  const { steps, unknown } = expandSteps(job, actions);
+  return unknown || steps.some((s) => (s.run ?? '').includes('${{'));
+};
+
 // The one job allowed to hold a write token after an install: semantic-release
 // pushes the release tag and the GitHub release with github.token.
 const writeAfterInstall = new Set(['deploy.yml:release']);
@@ -163,6 +175,13 @@ describe('workflows', () => {
     },
   );
 
+  test.each(jobs.map((j) => [`${j.file}:${j.id}`, j] as const))(
+    '%s inlines no expression into a run script',
+    (_name, { job }) => {
+      expect(inlinesExpression(job)).toBe(false);
+    },
+  );
+
   const uses = [
     ...jobs.flatMap(({ file, job }) => (job.steps ?? []).map((s) => [file, s.uses] as const)),
     ...Object.entries(localActions).flatMap(([path, steps]) => steps.map((s) => [path.slice(2), s.uses] as const)),
@@ -170,6 +189,80 @@ describe('workflows', () => {
 
   test.each(uses)('%s pins %s to a commit', (_file, ref) => {
     expect(ref).toMatch(/^[^@\s]+@[0-9a-f]{40}$/);
+  });
+});
+
+// docs-sync.yml answers a dispatch per issue. Runs for one issue queue behind
+// each other, so a close followed by a label finds the first run's docs issue;
+// failure reports run one at a time, so two cannot both open an issue.
+describe('docs-sync.yml', () => {
+  const sync = workflows.find((w) => w.file === 'docs-sync.yml')!.doc;
+  const reportScript = sync.jobs['report-failure'].steps!.map((step) => step.run ?? '').join('\n');
+
+  test('queues the runs for one issue number instead of canceling them', () => {
+    expect(sync.concurrency?.group).toContain('github.event.client_payload.number');
+    expect(sync.concurrency?.['cancel-in-progress']).toBe(false);
+  });
+
+  test('reports a failure from a job of its own, with only the permission it needs', () => {
+    const report = sync.jobs['report-failure'];
+    expect(report).toBeDefined();
+    expect([report.needs].flat()).toEqual(['issue']);
+    expect(report.if).toMatch(/\bfailure\(\)/);
+    expect(report.permissions).toEqual({ issues: 'write' });
+    expect(report.concurrency?.group).toBe('docs-sync-failed');
+    expect(report.concurrency?.['cancel-in-progress']).toBe(false);
+  });
+
+  // `gh issue list` reads through GitHub search, which lags: a report that runs
+  // seconds after another can miss its issue and open a second one. The REST
+  // listing by label reads the issue itself.
+  test('finds the open failure issue through the REST listing, not the search index', () => {
+    expect(reportScript).toContain('gh api --paginate "repos/$GITHUB_REPOSITORY/issues?labels=docs-sync-failed&state=open&per_page=100"');
+    expect(reportScript).not.toContain('gh issue list');
+  });
+
+  // One page holds 100 issues and pull requests; a tracker beyond it would be
+  // missed and a duplicate opened, so the listing is paginated. The step pipes
+  // gh into sed, and only `shell: bash` runs it with pipefail: GitHub's default
+  // `bash -e` would let a failed listing look like no open issue and open a
+  // second one. Under pipefail a `head` would close the pipe early and fail gh,
+  // so the first number is taken by a reader of all the output.
+  test('reads every page of the listing and takes the first number without closing the pipe', () => {
+    expect(sync.jobs['report-failure'].steps!.map((step) => step.shell)).toEqual(['bash']);
+    expect(reportScript).toMatch(/--paginate/);
+    expect(reportScript).toMatch(/\| sed -n 1p\)/);
+    expect(reportScript).not.toMatch(/\|\s*head\b/);
+    expect(reportScript).not.toContain('[0]');
+  });
+
+  // The job makes the issue read, the closer lookup and the create (3 single
+  // requests) and up to MAX_PAGES listing requests, each allowed TIMEOUT_MS,
+  // and keeps at least a minute for checkout and setup-node.
+  test('the issue job timeout covers its worst-case request budget', () => {
+    const budgetSeconds = ((3 + MAX_PAGES) * TIMEOUT_MS) / 1000;
+    expect((sync.jobs.issue['timeout-minutes'] ?? 0) * 60).toBeGreaterThanOrEqual(budgetSeconds + 60);
+  });
+
+  // The issues listing also returns pull requests, so a PR carrying the label
+  // must not be taken for the failure issue.
+  test('skips pull requests when it looks for the open failure issue', () => {
+    expect(reportScript).toContain("--jq '.[] | select(.pull_request == null) | .number'");
+  });
+
+  // The script throws after creating a docs issue that lacks the label, so a
+  // failed run may have filed one. The tracker's text must not say it did not.
+  test('the failure issue tells the reader to check the run before rerunning', () => {
+    expect(reportScript).not.toContain('filed nothing');
+    expect(reportScript).toContain('may have filed the docs issue');
+    expect(reportScript).toContain('add the docs-sync label to that issue before rerunning');
+    // A create that timed out after GitHub received it logs no URL, so the
+    // reader is sent to the issues as well as the log.
+    expect(reportScript).toContain("this repo's open issues titled docs: reflect artic#N");
+  });
+
+  test('the file-and-read job does not report failures itself', () => {
+    expect(JSON.stringify(sync.jobs.issue.steps)).not.toContain('docs-sync-failed');
   });
 });
 
@@ -291,6 +384,27 @@ describe('workflow policy predicates', () => {
   ])('a local action that %s reaches a secret: %s', (_name, holds, actions) => {
     const workflow = { jobs: { job: localJob } } as Workflow;
     expect(holdsSecret(localJob, workflow, actions as Record<string, Step[]>)).toBe(holds);
+  });
+
+  // A value inlined into a run: script is parsed by the shell, so an event field
+  // there is a command injection; the value goes through env: instead.
+  test.each([
+    ['an event field in run', 'run: echo ${{ github.event.client_payload.number }}', true],
+    ['an event field in a multi-line run', "run: |\n          echo start\n          node x.mjs ${{ github.event.issue.title }}", true],
+    ['a value read from env', 'run: node x.mjs "$N"\n        env:\n          N: ${{ github.event.client_payload.number }}', false],
+    ['an expression in an action input', 'uses: x/y@abc\n        with:\n          token: ${{ github.token }}', false],
+    ['no expression', 'run: echo hi', false],
+  ])('a step with %s inlines an expression: %s', (_name, step, inlines) => {
+    const job = jobOf(`jobs:\n  job:\n    steps:\n      - ${step}\n`);
+    expect(inlinesExpression(job)).toBe(inlines);
+  });
+
+  test.each([
+    ['inlines one', true, { './.github/actions/deps': [{ run: 'echo ${{ github.head_ref }}' }] }],
+    ['reads it from env', false, { './.github/actions/deps': [{ run: 'echo "$REF"', env: { REF: '${{ github.head_ref }}' } }] }],
+    ['the test cannot read', true, {}],
+  ])('a local action that %s inlines an expression: %s', (_name, inlines, actions) => {
+    expect(inlinesExpression(localJob, actions as Record<string, Step[]>)).toBe(inlines);
   });
 
   // The loader reads composite actions from action.yml or action.yaml and
