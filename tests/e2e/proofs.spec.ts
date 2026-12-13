@@ -50,7 +50,12 @@ test.describe('proofs', () => {
   test('the error is labeled as a planned illustration', async ({ page }) => {
     const diagnostic = page.getByTestId('compiler-error');
     await expect(diagnostic).toBeVisible();
-    await expect(diagnostic).not.toContainText(/help|similar name/i);
+    expect(await diagnostic.textContent()).toBe([
+      '$ cargo build',
+      'src/views/login.xaml:6:27: error: `LoginVm` has no member `Emial`',
+      '6 |   <TextBox Text="{Binding Emial, Mode=TwoWay}"/>',
+      '  |                           ^^^^^',
+    ].join('\n'));
     await expect(
       page.locator('#proofs').getByText('Illustration of a planned M3 binding error.'),
     ).toBeVisible();
