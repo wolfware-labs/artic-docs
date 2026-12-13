@@ -1,8 +1,28 @@
 ---
 title: Signals
-description: How change propagates through an artic app.
+description: When a signal write changes a memo and when an effect runs.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+Use a `Signal<T>` for a value you can change and a `Memo<T>` for a value you can calculate from it. For example, a checkout can store a price and a quantity. The total needs no setter of its own.
 
-<Outline purpose="How change propagates through an artic app." headings={['Signal and Memo', 'Effects', 'Scopes and cleanup', 'Signals in view-models']} />
+```rust
+use artic_core::reactive::{Memo, Signal};
+
+let price = Signal::new(10);
+let quantity = Signal::new(3);
+let total = Memo::new(move || price.get() * quantity.get());
+
+assert_eq!(total.get(), 30);
+price.set(11);
+assert_eq!(total.get(), 33);
+```
+
+The first read of `total` runs the closure. Reading `price` and `quantity` inside it subscribes the memo to both. Further reads reuse the result. Changing the price marks the memo for recalculation, and the next read produces 33.
+
+## Effects and cleanup
+
+Use `effect` when a change should do something, such as write the total to a log. An effect runs once when you create it and tracks the signals and memos it reads. After a write, pending effects run when you call `flush_effects` or finish the outermost `batch`.
+
+To give a view's reactive values a common lifetime, create them inside `Scope::run`. Calling `dispose` on that scope frees its signals, memos and effects, including those in child scopes. Its effects then stop running when the price changes.
+
+For the planned M3 support for connecting view-model fields to XAML, see [Compiled bindings](/docs/concepts/compiled-bindings/).
