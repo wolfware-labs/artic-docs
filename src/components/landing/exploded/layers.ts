@@ -19,7 +19,7 @@ export interface Layer {
 export const LAYERS: Layer[] = [
   {
     name: 'View language',
-    crate: 'artic-xaml-compiler',
+    crate: 'artic-view-compiler',
     seam: 'compiled to Rust in build.rs',
     label: 'XAML',
     faces: ['#d3edf5', '#b2dae8', '#6a9cc2', '#3c6890'],
@@ -55,7 +55,7 @@ export const LAYERS: Layer[] = [
 /** Read by screen readers in place of the drawing. */
 export const STACK_DESCRIPTION =
   'The artic stack, top to bottom. View language: XAML, compiled to Rust in build.rs by ' +
-  'artic-xaml-compiler; a Rust builder or your own DSL can replace it. Core: artic-core, ' +
+  'artic-view-compiler; a Rust builder or your own DSL can replace it. Core: artic-core, ' +
   'artic-layout and artic-style, with signals, layout, styles, text and accessibility. ' +
   'Renderer: artic-vello behind impl Renderer; skia or your own renderer can replace it. ' +
   'Host: artic-winit behind impl Host; SDL or the browser can replace it.';

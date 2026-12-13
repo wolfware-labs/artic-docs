@@ -14,6 +14,17 @@ test.describe('proofs', () => {
       'Every platform draws the same pixels.',
       'Screen readers work out of the box.',
     ]);
+    await expect(proofs.locator('.intro p')).toHaveText(
+      'Explore XAML binding diagnostics, how controls look across platforms, and what a screen reader receives.',
+    );
+    const binding = proofs.locator('.proof').first().locator('.claim');
+    await expect(binding.locator('p')).toHaveText(
+      'The compiler will check bindings against your view-model and report misspelled field names and type mismatches at build time.',
+    );
+    await expect(binding.getByRole('link', { name: 'Planned binding checks', exact: true })).toHaveAttribute(
+      'href',
+      '/docs/concepts/compiled-bindings/',
+    );
   });
 
   test('carets sit exactly under the typo', async ({ page }) => {
@@ -36,7 +47,7 @@ test.describe('proofs', () => {
     expect(Math.abs(lefts.typo - lefts.carets)).toBeLessThanOrEqual(1);
   });
 
-  test('the error is labeled as a sketch', async ({ page }) => {
+  test('the error is labeled as a planned illustration', async ({ page }) => {
     await expect(
       page.locator('#proofs').getByText('Illustration of a planned M3 binding error.'),
     ).toBeVisible();
