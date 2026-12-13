@@ -48,6 +48,9 @@ test.describe('proofs', () => {
   });
 
   test('the error is labeled as a planned illustration', async ({ page }) => {
+    const diagnostic = page.getByTestId('compiler-error');
+    await expect(diagnostic).toBeVisible();
+    await expect(diagnostic).not.toContainText(/help|similar name/i);
     await expect(
       page.locator('#proofs').getByText('Illustration of a planned M3 binding error.'),
     ).toBeVisible();

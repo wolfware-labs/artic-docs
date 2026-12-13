@@ -29,9 +29,7 @@ const caretPad = ' '.repeat(col);
     ))}</pre>
   </div>
   <pre class="term" data-testid="compiler-error"><span class="b">$</span> cargo build
-<span class="e">error</span>: <b>`LoginVm` has no member `{TYPO}`</b>
-{' '}<span class="b">--&gt;</span> src/views/login.xaml:{badNo}:{col + 1}
-{pad}<span class="b">|</span>
+src/views/login.xaml:{badNo}:{col + 1}: <span class="e">error</span>: <b>`LoginVm` has no member `{TYPO}`</b>
 <span class="b">{gutter}</span> <span class="src">{badLine}</span>
 {pad}<span class="b">|</span> <span class="pad">{caretPad}</span><span class="e carets">{'^'.repeat(TYPO.length)}</span></pre>
   <p class="sketch">Illustration of a planned M3 binding error.</p>
