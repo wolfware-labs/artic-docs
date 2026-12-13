@@ -10,7 +10,7 @@ test.describe('proofs', () => {
     const proofs = page.locator('#proofs');
     await expect(proofs.getByRole('heading', { level: 2 })).toHaveText('Fewer surprises at runtime.');
     await expect(proofs.getByRole('heading', { level: 3 })).toHaveText([
-      'A typo in a binding fails the build.',
+      'Typed binding checks are planned for M3.',
       'Every platform draws the same pixels.',
       'Screen readers work out of the box.',
     ]);
@@ -38,7 +38,7 @@ test.describe('proofs', () => {
 
   test('the error is labeled as a sketch', async ({ page }) => {
     await expect(
-      page.locator('#proofs').getByText('Error format is a sketch until the XAML compiler ships.'),
+      page.locator('#proofs').getByText('Illustration of a planned M3 binding error.'),
     ).toBeVisible();
   });
 

@@ -21,7 +21,7 @@ The first read of `total` runs the closure. Reading `price` and `quantity` insid
 
 ## Effects and cleanup
 
-Use `effect` when a change should do something, such as write the total to a log. An effect runs once when you create it and tracks the signals and memos it reads. After a write, pending effects run when you call `flush_effects` or finish the outermost `batch`.
+Use `effect` when a change should do something, such as write the total to a log. An effect runs once when you create it and tracks the signals and memos it reads. After a write, pending effects run when you call `flush_effects` or finish the outermost `batch`. In a running app, the dispatcher also flushes pending effects after each task it runs.
 
 To give a view's reactive values a common lifetime, create them inside `Scope::run`. Calling `dispose` on that scope frees its signals, memos and effects, including those in child scopes. Its effects then stop running when the price changes.
 

@@ -15,4 +15,4 @@ The [Hello example](https://github.com/wolfware-labs/artic/blob/main/crates/arti
 
 ## When a surface goes away
 
-When the host reports a surface lost, the renderer can release resources it kept for that surface. The desktop host reports remaining windows from winit's `exiting` callback. A host loop can fail before it reports every loss. If you implement a renderer, make sure dropping it also releases any surface resources it still owns.
+If your renderer keeps a swapchain for native window handles, drop it in `Renderer::surface_lost`. The swapchain keeps the window alive, so a closed window can stay on screen until you drop it. The desktop host reports remaining windows from winit's `exiting` callback. A host loop can fail before it reports every loss. If you implement a renderer, make sure dropping it also releases any surface resources it still owns.
