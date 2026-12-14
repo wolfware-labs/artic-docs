@@ -1,6 +1,7 @@
 ---
 title: Examples
 description: Choose a desktop example to explore XAML views, rendering or the window event loop.
+next: { link: /docs/concepts/signals/, label: Signals }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -11,9 +12,9 @@ If you have a [framework checkout](/docs/start-here/install/), choose a desktop 
 cargo run --locked -p artic-examples --example primitives
 ```
 
-In the first row, compare the star's stroked outline with two filled squares. The first square changes color diagonally. In the second, yellow spreads outward from the center.
+The crop shows the last three tiles of the first row. Look for the pink star outline, then a square that changes from blue to pink diagonally, then a blue square with a yellow center.
 
-![A pink star outline beside a diagonal blue-to-pink gradient and a blue square with a yellow center.](/examples/primitives.png)
+![A pink star outline beside a diagonal blue-to-pink gradient and a blue square with a yellow center.](../../../../assets/examples/primitives.png)
 
 ## Choose an example
 
@@ -31,5 +32,3 @@ For a bounded run, set `ARTIC_SMOKE_FRAMES` to a positive whole number. The exam
 </Aside>
 
 The `todo`, `settings` and `master-detail` apps are planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/milestone/8).
-
-**Next** · [Run Hello and change the text in its view](/docs/start-here/first-app/).

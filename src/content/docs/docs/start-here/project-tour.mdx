@@ -1,6 +1,7 @@
 ---
 title: A tour of a project
 description: Follow the Hello example from a XAML view through the build script to the Rust entry point.
+next: { link: /docs/start-here/examples/, label: Examples }
 ---
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
@@ -23,7 +24,7 @@ If you've run Hello, use this tour to find where its greeting, generated view an
 
 ## Follow the build
 
-The example package uses the `artic` crate with its `xaml-compiler` feature in `build.rs`. The build script passes the Hello directory and artic's XAML namespaces to `artic::xaml::compile_dir`. The view compiler generates Rust for the view.
+In `Cargo.toml`, the example package enables the `artic` crate's `xaml-compiler` feature for its build script. The build script passes the Hello directory and artic's XAML namespaces to `artic::xaml::compile_dir`. The view compiler generates Rust for the view.
 
 ```mermaid
 flowchart TD
@@ -43,5 +44,3 @@ Change the greeting in `examples/hello/app.xaml`. The next build generates the R
 </Aside>
 
 Deriving a view-model and binding to its fields are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). Style selectors and resource lookup are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5).
-
-**Next** · [Follow a frame from the host to the renderer](/docs/concepts/host-and-renderer/).

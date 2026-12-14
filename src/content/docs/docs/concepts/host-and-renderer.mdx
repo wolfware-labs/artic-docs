@@ -1,6 +1,7 @@
 ---
 title: Host and renderer
 description: How a desktop window gets a frame from an artic app.
+next: { link: /docs/reference/controls/, label: Controls }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -22,10 +23,10 @@ flowchart TD
     compose --> renderer["Renderer draws on the target"]
 ```
 
+The pipeline runs layout first. The compositor then builds the scene that the renderer draws.
+
 For each draw, the renderer receives the scene, target, surface size in pixels and scale. With native handles, the renderer presents the frame. With a pixel buffer, the renderer fills the buffer and the host presents it. Startup checks that the renderer accepts the host's target kind before entering the event loop.
 
 <Aside type="caution" title="Release the window when its surface goes away">
 If your renderer keeps a swapchain for native handles, drop it in `Renderer::surface_lost`. The swapchain keeps the window alive. The desktop host reports remaining windows from winit's `exiting` callback, but a host loop can fail before reporting every loss. Dropping the renderer must also release any surface resources it still owns.
 </Aside>
-
-**Next** · [Compare the frames and primitives examples](/docs/start-here/examples/).

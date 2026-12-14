@@ -1,6 +1,7 @@
 ---
 title: Controls
 description: Choose a container or text element for a XAML view.
+next: { link: /docs/reference/markup-extensions/, label: Markup extensions }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -8,9 +9,9 @@ import { Aside } from '@astrojs/starlight/components';
 If you're laying out text in a XAML view, start with a panel for the lines and a border around the panel. The [Hello view](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/app.xaml) uses this arrangement in the `https://artic.rs/ui` namespace.
 
 ```xml
-<Border Padding="24">
+<Border Padding="24" BorderThickness="2" BorderBrush="#3a6ea5" Background="#f4f6f8">
   <StackPanel Spacing="8">
-    <TextBlock Text="Hello from artic"/>
+    <TextBlock Text="Hello from artic" FontSize="28"/>
     <TextBlock Text="A view written in XAML, with its code in Rust"/>
   </StackPanel>
 </Border>
@@ -52,5 +53,3 @@ If a `TextBlock` contains inlines, they supply its displayed content. `Run` hold
 ## Planned controls
 
 `Button` and `TextBox` are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). `ToggleButton`, `ItemsControl` and `ListBox` selection are planned for [M6 Data](https://github.com/wolfware-labs/artic/milestone/6). A page stack for navigation is planned for [M7 Mobile](https://github.com/wolfware-labs/artic/milestone/7).
-
-**Next** · [Work out the slots that a stack gives its children](/docs/concepts/layout/).

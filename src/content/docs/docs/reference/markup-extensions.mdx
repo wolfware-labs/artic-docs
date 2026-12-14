@@ -1,11 +1,12 @@
 ---
 title: Markup extensions
 description: Write a literal opening brace in a XAML attribute and recognize unsupported value providers.
+next: { link: /docs/reference/cli/, label: CLI }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-If your label starts with an opening brace, you can make XAML display it literally. Try this line in the [Hello view](/docs/start-here/first-app/) and rebuild the app.
+If your label starts with an opening brace, you can make XAML display it literally. Try this line in the [Hello view](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/app.xaml) and rebuild the app.
 
 ```xml
 <TextBlock Text="{}{0}"/>
@@ -28,5 +29,3 @@ Put the escape at the start of the attribute value. Without it, a leading brace 
 ## Resource lookups
 
 `StaticResource` and `DynamicResource` also produce diagnostics. The planned lookups are tracked in the [static resource issue](https://github.com/wolfware-labs/artic/issues/112) and the [dynamic resource issue](https://github.com/wolfware-labs/artic/issues/113).
-
-**Next** · [See what the view compiler checks](/docs/concepts/compiled-bindings/).

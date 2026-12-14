@@ -1,6 +1,8 @@
 ---
 title: Signals
 description: When a signal write changes a memo and when an effect runs.
+prev: { link: /docs/start-here/examples/, label: Examples }
+next: { link: /docs/concepts/compiled-bindings/, label: Compiled bindings }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -30,12 +32,10 @@ flowchart TD
     total --> log["Effect that reads total"]
 ```
 
-An effect lets the change do something outside the calculation, such as writing the total to a log. The effect runs once on creation and subscribes to what it reads.
+An effect lets the change do something outside the calculation, such as writing the total to a log. An effect that reads `total` runs once on creation and subscribes to the memo.
 
 <Aside type="tip" title="Reading and flushing happen at different times">
 Reading the memo gets the new total. To run pending effects in standalone code, call `flush_effects` or finish the outermost `batch`. In an app, the dispatcher flushes after each task it runs.
 </Aside>
 
 For a view with several reactive values, create them inside `Scope::run`. Disposing the scope frees its signals, memos and effects, including those in child scopes.
-
-**Next** · [See which values XAML can check and where typed bindings are planned](/docs/concepts/compiled-bindings/).
