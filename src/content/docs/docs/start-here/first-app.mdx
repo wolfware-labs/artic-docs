@@ -1,8 +1,20 @@
 ---
 title: Your first app
-description: Create a new project and see a window on screen.
+description: Run the Hello desktop example and change the greeting in its XAML view.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+The `hello` example is a small desktop app you can edit. Start in the root of your [source checkout](/docs/start-here/install/) in a desktop session.
 
-<Outline purpose="Create a new project and see a window on screen." headings={['Create a project', 'Run it', 'Change a view', 'Reload while the app runs']} />
+## Open the window
+
+```sh
+cargo run --locked -p artic-examples --example hello
+```
+
+Look for a window titled **Hello**. Inside its border, the first line reads `Hello from artic`. A second line describes the XAML view. Close the window to return to your terminal.
+
+## Change the greeting
+
+Open `crates/artic-examples/examples/hello/app.xaml`. On the first `TextBlock`, change `Text="Hello from artic"` to `Text="Hello, Ada"`. Save the file and run the same Cargo command again. The build script recompiles the view and the first line now reads `Hello, Ada`.
+
+See [A tour of a project](/docs/start-here/project-tour/) to follow the greeting from the XAML file to the Rust entry point.

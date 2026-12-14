@@ -46,23 +46,22 @@ test('sidebar groups appear in order', async ({ page }) => {
   ]);
 });
 
-test('examples page lists the three sample apps', async ({ page }) => {
+test('examples page links each runnable example to its source', async ({ page }) => {
   await page.goto('/docs/start-here/examples/');
-  for (const name of ['todo', 'settings', 'master-detail']) {
-    await expect(page.locator('main').getByText(name, { exact: true }).first()).toBeVisible();
+  const content = page.locator('.sl-markdown-content');
+  for (const [name, file] of Object.entries({
+    hello: 'hello/main.rs', frames: 'frames.rs', primitives: 'primitives.rs', smoke: 'smoke.rs',
+  })) {
+    await expect(content.getByRole('link', { name, exact: true })).toHaveAttribute(
+      'href', `https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/${file}`,
+    );
   }
+  await expect(content.locator('.outline')).toHaveCount(0);
 });
 
 test('outline pages are marked as coming with artic 0.1', async ({ page }) => {
   await page.goto('/docs/guides/bind-a-list/');
   await expect(page.locator('.outline')).toContainText('Coming with artic 0.1');
-});
-
-test('an outline with no headings leaves out the lead and the list', async ({ page }) => {
-  await page.goto('/docs/start-here/examples/');
-  await expect(page.locator('.outline')).toContainText('Coming with artic 0.1');
-  await expect(page.locator('.outline .outline-lead')).toHaveCount(0);
-  await expect(page.locator('.outline ul')).toHaveCount(0);
 });
 
 test('an outline with headings keeps the lead and the list', async ({ page }) => {

@@ -1,8 +1,22 @@
 ---
 title: Install
-description: Set up Rust and the cargo artic command so you can create and run an app.
+description: Set up a source checkout to run the desktop examples or install the cargo artic command.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+To run your first artic window, install [rustup](https://rustup.rs/) and get a copy of the [framework source](https://github.com/wolfware-labs/artic). From a terminal with Git installed, run:
 
-<Outline purpose="Set up Rust and the cargo artic command so you can create and run an app." headings={['What you need', 'Install cargo artic', 'Check the install', 'Troubleshooting']} />
+```sh
+git clone https://github.com/wolfware-labs/artic.git
+cd artic
+```
+
+Run Cargo commands from this directory. Its `rust-toolchain.toml` tells rustup which Rust toolchain the workspace uses. You can now [run the Hello app](/docs/start-here/first-app/) using Cargo alone.
+
+If you also want the `cargo artic` usage screen, install the command from the checkout:
+
+```sh
+cargo install --locked --path crates/artic-cli
+cargo artic
+```
+
+Cargo installs a binary named `cargo-artic`. If Cargo cannot find the subcommand, check that the install directory it printed is on your `PATH`. The [CLI reference](/docs/reference/cli/) explains what the usage screen lists.
