@@ -1,10 +1,22 @@
 ---
 title: Controls
-description: Every XAML control, with its properties.
+description: Choose a container or text element for a XAML view.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+The [Hello view](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/app.xaml) uses the `https://artic.rs/ui` namespace. It puts two `TextBlock` elements inside a `StackPanel`, then wraps the stack in a `Border`. Choose a container by what it does with its children.
 
-<Outline purpose="Every XAML control, with its properties." headings={['Panels', 'Text and input', 'Buttons and toggles', 'Lists and selection', 'Navigation']} />
+## Containers
 
-The Rust API will be linked from docs.rs once artic is published. Until then, the source is on [GitHub](https://github.com/wolfware-labs/artic).
+- `Border` wraps one child. `Padding` leaves space around it. `BorderThickness` sets the width of the border, `BorderBrush` paints its edge, and `Background` fills the area behind the child.
+- `StackPanel` places children in order along one axis. `Orientation` defaults to vertical. `Spacing` sets the gap between children that take part in [layout](/docs/concepts/layout/).
+- `UserControl` provides a root for a view built from other controls. Its single child fills the view.
+
+## Text
+
+Set `TextBlock.Text` for a plain string. For text with several styles, put `Run`, `Bold` or `Italic` inside the block. A `Run` holds text. `Bold` and `Italic` group inlines and apply their respective font styles. While the block has inlines it displays their content. Removing the last one reveals its `Text` value again.
+
+Use the attached property `TextElement.FontSize` on a container to supply a font size to its descendants. A `TextBlock` can set its own `FontSize` to override that inherited size. The text properties also include `FontFamily`, `FontWeight`, `FontStyle` and `Foreground`. Browse the [Rust control definitions](https://github.com/wolfware-labs/artic/tree/main/crates/artic-controls/src).
+
+## Planned controls
+
+`Button` and `TextBox` are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). `ToggleButton`, `ItemsControl` and list selection with `ListBox` are planned for [M6 Data](https://github.com/wolfware-labs/artic/milestone/6). A page stack for navigating forward and back is planned for [M7 Mobile](https://github.com/wolfware-labs/artic/milestone/7).

@@ -1,10 +1,12 @@
 ---
 title: Markup extensions
-description: The curly-brace syntax available in XAML attributes.
+description: Write a literal opening brace in a XAML attribute and recognize unsupported value providers.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+A XAML attribute value that starts with `{` introduces a markup extension. To display text that starts with a brace, prefix the value with `{}`. For example, `Text="{}{0}"` on a `TextBlock` displays `{0}`, including both braces.
 
-<Outline purpose="The curly-brace syntax available in XAML attributes." headings={['Binding', 'Other extensions', 'Escaping braces']} />
+## Binding and resource lookups
 
-The Rust API will be linked from docs.rs once artic is published. Until then, the source is on [GitHub](https://github.com/wolfware-labs/artic).
+artic can parse extension syntax before it can supply the value an extension names. A view using `{Binding}` reports a diagnostic pointing to the [typed bindings issue](https://github.com/wolfware-labs/artic/issues/94). See [Compiled bindings](/docs/concepts/compiled-bindings/) for the planned field checks and modes.
+
+`StaticResource` and `DynamicResource` also report diagnostics. Their lookups are tracked in the [static resource issue](https://github.com/wolfware-labs/artic/issues/112) and the [dynamic resource issue](https://github.com/wolfware-labs/artic/issues/113). An unrecognized extension name produces an unknown value provider error.

@@ -1,8 +1,22 @@
 ---
 title: A tour of a project
-description: What each file in a new artic project does.
+description: Follow the Hello example from a XAML view through the build script to the Rust entry point.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+In the [Hello example](https://github.com/wolfware-labs/artic/tree/main/crates/artic-examples/examples/hello), the greeting lives in the view and the window starts in Rust. The paths below are relative to `crates/artic-examples/`.
 
-<Outline purpose="What each file in a new artic project does." headings={['Cargo.toml and build.rs', 'Views and view-models', 'Styles and resources', 'Where main starts the app']} />
+## Build the view
+
+In `Cargo.toml`, the `hello` example points to `examples/hello/main.rs`. The build dependency on `artic` enables `xaml-compiler`. Cargo runs `build.rs`, which calls `artic::xaml::compile_dir` on the `examples/hello` directory using artic's XAML namespaces.
+
+## Follow the view into Rust
+
+1. Open `examples/hello/app.xaml`. The `Application` declares `hello::app::HelloApp` as its `x:Class`. Its `Surface` holds the border and both lines of text.
+2. Open `app.rs` in the same directory. The `HelloApp` struct carries `#[artic::ui_class("app.xaml")]`, which associates the Rust type with the view.
+3. In `main.rs`, `artic::App::new` takes `HelloApp::create` as the function that builds the view. `artic::run` starts the app with a winit host and a Vello renderer.
+
+## View-models, styles and resources
+
+The greeting in `app.xaml` is a literal string. Deriving a Rust view-model and binding a view to its fields are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). Style selectors and resource lookups are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5).
+
+To change what the window says, edit `app.xaml` and [run the example again](/docs/start-here/first-app/). For what happens after startup, follow a frame through the [host and renderer](/docs/concepts/host-and-renderer/).
