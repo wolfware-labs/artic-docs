@@ -24,7 +24,7 @@ test.describe('getting started', () => {
   test('the Rust tab swaps the panel and the hint', async ({ page }) => {
     const gs = page.locator('#get-started');
     const xamlHint = 'Change this text and save. The window updates while it runs.';
-    const rustHint = "A binding to a name that doesn't exist fails the build.";
+    const rustHint = 'The Rust command increments the count. Checking binding field names is planned for M3.';
     await expect(gs.getByText(xamlHint)).toBeVisible();
     await expect(gs.getByText(rustHint)).toBeHidden();
     await gs.getByRole('tab', { name: 'src/vm.rs' }).click();

@@ -1,8 +1,16 @@
 ---
 title: Styling
-description: How selectors, setters and resources decide what an element looks like.
+description: How a property chooses between a local value, a style value and its default.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+A property can hold values from several sources at once. For a property without inheritance, the highest occupied precedence level supplies the value you read. Clearing that level reveals the value underneath.
 
-<Outline purpose="How selectors, setters and resources decide what an element looks like." headings={['Selectors', 'Setters and precedence', 'Resource dictionaries', 'Themes and tokens']} />
+## Overriding a background
+
+Suppose a background defaults to white. In Rust, calling `set_at(Precedence::StyleSetter, blue)` on the property supplies blue at the style level. Calling `set(red)` supplies a local value, so the background becomes red. If you change the style value to green while the local value is set, the background stays red. Calling `clear(Precedence::Local)` then reveals green.
+
+This example uses the property API directly. A local value takes precedence even when the style value was written more recently. The [property API](https://github.com/wolfware-labs/artic/blob/main/crates/artic-core/src/property.rs) lists the levels in order.
+
+## Planned styling features
+
+Matching elements with selectors, applying setters and looking up resources in dictionaries are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5). Theme tokens and the default theme are planned for [M5 Theme](https://github.com/wolfware-labs/artic/milestone/10).

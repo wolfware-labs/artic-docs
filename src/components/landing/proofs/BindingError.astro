@@ -29,14 +29,10 @@ const caretPad = ' '.repeat(col);
     ))}</pre>
   </div>
   <pre class="term" data-testid="compiler-error"><span class="b">$</span> cargo build
-<span class="e">error</span>: <b>`LoginVm` has no member `{TYPO}`</b>
-{' '}<span class="b">--&gt;</span> src/views/login.xaml:{badNo}:{col + 1}
-{pad}<span class="b">|</span>
+src/views/login.xaml:{badNo}:{col + 1}: <span class="e">error</span>: <b>`LoginVm` has no member `{TYPO}`</b>
 <span class="b">{gutter}</span> <span class="src">{badLine}</span>
-{pad}<span class="b">|</span> <span class="pad">{caretPad}</span><span class="e carets">{'^'.repeat(TYPO.length)}</span>
-{pad}<span class="b">|</span>
-{pad}<span class="b">=</span> <span class="h">help</span>: a member with a similar name exists: `Email`</pre>
-  <p class="sketch">Error format is a sketch until the XAML compiler ships.</p>
+{pad}<span class="b">|</span> <span class="pad">{caretPad}</span><span class="e carets">{'^'.repeat(TYPO.length)}</span></pre>
+  <p class="sketch">Illustration of a planned M3 binding error.</p>
 </div>
 
 <style is:global>
@@ -82,9 +78,6 @@ const caretPad = ' '.repeat(col);
   }
   .proofs .term .b {
     color: #7f97ad;
-  }
-  .proofs .term .h {
-    color: var(--teal);
   }
   .proofs .sketch {
     margin: 0;

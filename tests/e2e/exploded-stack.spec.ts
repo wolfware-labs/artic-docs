@@ -102,8 +102,13 @@ test.describe('exploded stack with reduced motion', () => {
       .locator('#how-it-works .xs-stage')
       .evaluate((el) => getComputedStyle(el).position);
     expect(position).not.toBe('sticky');
-    await expect(root.locator('.xs-wide').getByText('Rust builder')).toBeVisible();
-    await expect(root.locator('.xs-wide').getByText('artic-vello')).toBeVisible();
+    const drawing = root.locator('svg.xs-wide');
+    await expect(drawing.getByText('Rust builder')).toBeVisible();
+    await expect(drawing.getByText('artic-vello')).toBeVisible();
+    await expect(drawing.getByText('artic-view-compiler', { exact: true })).toBeVisible();
+    await expect(drawing).not.toContainText('artic-xaml-compiler');
+    await expect(drawing).toHaveAttribute('aria-label', /artic-view-compiler/);
+    await expect(drawing).not.toHaveAttribute('aria-label', /artic-xaml-compiler/);
     await expect(root.locator('.xs-steps')).toHaveCount(0);
   });
 });

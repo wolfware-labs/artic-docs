@@ -1,8 +1,18 @@
 ---
 title: Host and renderer
-description: The two seams that keep the core independent of any platform.
+description: How a desktop window gets a frame from an artic app.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+The host owns the event loop and tells artic when a window is ready for a frame. The renderer draws the scene for that frame. By the time it receives the scene, the elements have their final coordinates and the glyphs have their positions.
 
-<Outline purpose="The two seams that keep the core independent of any platform." headings={['The Host trait', 'The Renderer trait', 'Adapter crates', 'Where your code sits']} />
+## Follow a desktop frame
+
+The [Hello example](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/main.rs) passes its app, a winit host and a Vello renderer to `artic::run`. The app supplies the function that builds its element tree. Startup checks that the renderer accepts the kind of target the host offers. A mismatch returns an error before the event loop starts.
+
+1. The host reports the window's surface. When it is time to draw, it lends the window's native handles for the frame.
+2. The frame pipeline runs [layout](/docs/concepts/layout/) and composes the elements into a scene.
+3. The renderer receives the scene and a view of the surface, including its pixel size, scale and target. With native handles, the renderer presents the frame. With a pixel buffer, the renderer fills the buffer and the host presents it.
+
+## When a surface goes away
+
+If your renderer keeps a swapchain for native window handles, drop it in `Renderer::surface_lost`. The swapchain keeps the window alive, so a closed window can stay on screen until you drop it. The desktop host reports remaining windows from winit's `exiting` callback. A host loop can fail before it reports every loss. If you implement a renderer, make sure dropping it also releases any surface resources it still owns.

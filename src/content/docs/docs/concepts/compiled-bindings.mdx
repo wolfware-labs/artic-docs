@@ -1,8 +1,14 @@
 ---
 title: Compiled bindings
-description: Why bindings are typed and checked at compile time.
+description: What the view compiler checks and which XAML binding features are planned.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+The view compiler checks literal property values and generates Rust code that builds the elements. For example, it can check the literal spacing on a panel. Connecting a property to a changing view-model field is planned separately. Using `{Binding}` in XAML produces a diagnostic pointing to [the typed-bindings issue](https://github.com/wolfware-labs/artic/issues/94).
 
-<Outline purpose="Why bindings are typed and checked at compile time." headings={['x:DataType', 'What the compiler generates', 'Binding modes', 'Errors you will see', 'Hot reload bindings']} />
+## Planned for M3 Interaction
+
+- `x:DataType` will name the view-model type used to check a binding path. The compiler work covers generated field access and diagnostics for an unknown field or a value of the wrong type. [Typed bindings](https://github.com/wolfware-labs/artic/issues/94)
+- The planned modes are `OneTime` for an initial copy, `OneWay` for updates from the source, and `TwoWay` for updates in both directions. [Binding modes](https://github.com/wolfware-labs/artic/issues/94)
+- Resolving bindings when hot reload loads a view is a separate [loader task](https://github.com/wolfware-labs/artic/issues/96).
+
+For a working example of a value that updates when its inputs change, see [Signals](/docs/concepts/signals/).

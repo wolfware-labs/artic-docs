@@ -10,10 +10,21 @@ test.describe('proofs', () => {
     const proofs = page.locator('#proofs');
     await expect(proofs.getByRole('heading', { level: 2 })).toHaveText('Fewer surprises at runtime.');
     await expect(proofs.getByRole('heading', { level: 3 })).toHaveText([
-      'A typo in a binding fails the build.',
+      'Typed binding checks are planned for M3.',
       'Every platform draws the same pixels.',
       'Screen readers work out of the box.',
     ]);
+    await expect(proofs.locator('.intro p')).toHaveText(
+      'Explore XAML binding diagnostics, how controls look across platforms, and what a screen reader receives.',
+    );
+    const binding = proofs.locator('.proof').first().locator('.claim');
+    await expect(binding.locator('p')).toHaveText(
+      'The compiler will check bindings against your view-model and report misspelled field names and type mismatches at build time.',
+    );
+    await expect(binding.getByRole('link', { name: 'Planned binding checks', exact: true })).toHaveAttribute(
+      'href',
+      '/docs/concepts/compiled-bindings/',
+    );
   });
 
   test('carets sit exactly under the typo', async ({ page }) => {
@@ -36,9 +47,17 @@ test.describe('proofs', () => {
     expect(Math.abs(lefts.typo - lefts.carets)).toBeLessThanOrEqual(1);
   });
 
-  test('the error is labeled as a sketch', async ({ page }) => {
+  test('the error is labeled as a planned illustration', async ({ page }) => {
+    const diagnostic = page.getByTestId('compiler-error');
+    await expect(diagnostic).toBeVisible();
+    expect(await diagnostic.textContent()).toBe([
+      '$ cargo build',
+      'src/views/login.xaml:6:27: error: `LoginVm` has no member `Emial`',
+      '6 |   <TextBox Text="{Binding Emial, Mode=TwoWay}"/>',
+      '  |                           ^^^^^',
+    ].join('\n'));
     await expect(
-      page.locator('#proofs').getByText('Error format is a sketch until the XAML compiler ships.'),
+      page.locator('#proofs').getByText('Illustration of a planned M3 binding error.'),
     ).toBeVisible();
   });
 
