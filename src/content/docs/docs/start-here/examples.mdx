@@ -1,21 +1,34 @@
 ---
 title: Examples
 description: Choose a desktop example to explore XAML views, rendering or the window event loop.
+next: { link: /docs/concepts/signals/, label: Signals }
 ---
 
-Each example runs from the root of the [framework checkout](/docs/start-here/install/). Start with `hello` to see how a XAML view becomes a window.
+import { Aside } from '@astrojs/starlight/components';
 
-| Example | What it shows |
-| --- | --- |
-| [hello](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/main.rs) | A compiled XAML view with a border and two lines of text. [Run it and change the greeting](/docs/start-here/first-app/). |
-| [primitives](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/primitives.rs) | A window of drawing samples, including a shadow, gradients, clipped shapes and wrapped text. |
-| [frames](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/frames.rs) | A color changes after the first frame. The example checks that the frame loop runs a frame for the change and then goes idle. |
-| [smoke](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/smoke.rs) | An empty window that requests another frame after each frame. Set `ARTIC_SMOKE_FRAMES` to a positive whole number to end the run after that many frames. |
-
-For example, to watch the frame check run and exit:
+If you have a [framework checkout](/docs/start-here/install/), choose a desktop example by what you want to see. To explore the drawing primitives, run this command from the checkout root.
 
 ```sh
-cargo run --locked -p artic-examples --example frames
+cargo run --locked -p artic-examples --example primitives
 ```
+
+The crop shows the last three tiles of the first row. Look for the pink star outline, then a square that changes from blue to pink diagonally, then a blue square with a yellow center.
+
+![A pink star outline beside a diagonal blue-to-pink gradient and a blue square with a yellow center.](../../../../assets/examples/primitives.png)
+
+## Choose an example
+
+Use another name after `--example` to run a different program. Each name links to the Rust source.
+
+| Example | What to look for |
+| --- | --- |
+| [hello](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/main.rs) | Two lines of text inside a border, built from a XAML view. |
+| [primitives](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/primitives.rs) | Shapes, shadows, gradients, clips and wrapped text. |
+| [frames](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/frames.rs) | The color changes after a frame. The app checks that drawing resumes and then goes idle. |
+| [smoke](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/smoke.rs) | An empty window that requests another frame after each draw. |
+
+<Aside type="tip" title="Give smoke a stopping point">
+For a bounded run, set `ARTIC_SMOKE_FRAMES` to a positive whole number. The example exits after that many frames.
+</Aside>
 
 The `todo`, `settings` and `master-detail` apps are planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/milestone/8).

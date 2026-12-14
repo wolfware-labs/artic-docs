@@ -3,16 +3,34 @@ title: Layout
 description: How a panel measures its children and assigns each one a rectangle.
 ---
 
-Layout answers two questions for each element. During **measure**, the parent offers an available size and the child returns the size it wants, including its margin. During **arrange**, the parent gives the child a rectangle in the parent's coordinates.
+import { Aside } from '@astrojs/starlight/components';
 
-## How a stack measures its children
+When two controls share a panel, you can predict where the second one starts by following two passes. **Measure** finds the space each child wants. **Arrange** assigns each one a rectangle.
 
-A `StackPanel` stacks its children vertically by default. It offers each child the available width and unlimited height. The panel asks for the width of the widest child and the sum of the children's heights, with `Spacing` between them.
+## Work out a vertical stack
 
-Suppose two children ask for heights of 20 and 12, and the spacing is 8. The panel asks for a height of 40. When arranged at that height, it gives the first child a slot starting at 0 and the second a slot starting at 28. Both slots span the panel's width. A collapsed child takes up neither a slot nor a gap.
+Suppose the children want heights of 20 and 12, with `Spacing="8"` on the `StackPanel`. The panel asks for 40 units of height. If it gets that space, the slots start at 0 and 28.
 
-## Sizing and alignment
+| Child | Start | Height | End |
+| --- | ---: | ---: | ---: |
+| First | 0 | 20 | 20 |
+| Second | 28 | 12 | 40 |
 
-An element subtracts its margin from the available space before measuring its content and applies its size limits. During arrange, the margin leaves space around the element. Its size and alignment determine where its bounds fall inside the slot. This is why two children in the same column can have different widths even though the panel offers them equally wide slots.
+The gap is between the children. A collapsed child takes up neither a slot nor a gap.
 
-Screen-size selectors for switching styles as the window changes are planned for [M5 Theme](https://github.com/wolfware-labs/artic/milestone/10). For the step that draws the arranged elements, see [Host and renderer](/docs/concepts/host-and-renderer/).
+## Follow the two passes
+
+```mermaid
+flowchart TD
+    offer["Parent offers available size"] --> measure["Child measures its content"]
+    measure --> desired["Child returns desired size"]
+    desired --> arrange["Parent arranges child in a slot"]
+```
+
+A default vertical `StackPanel` offers each child the available width and unlimited height. It takes the widest requested width and adds the children's heights and the gaps.
+
+<Aside type="note" title="The slot and the visible bounds can differ">
+The slot uses the parent's coordinates. The child's margin, size limits and alignment affect where its bounds fall inside that slot. Equally wide slots can hold controls of different widths.
+</Aside>
+
+Screen-size selectors are planned for [M5 Theme](https://github.com/wolfware-labs/artic/milestone/10).

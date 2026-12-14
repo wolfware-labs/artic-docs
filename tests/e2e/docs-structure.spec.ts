@@ -67,6 +67,21 @@ test('examples page links each runnable example to its source', async ({ page })
   await expect(content.locator('.outline')).toHaveCount(0);
 });
 
+for (const [route, alt, width, height] of [
+  ['first-app', 'Hello from artic above the words “A view written in XAML, with its code in Rust” inside a blue border.', 800, 230],
+  ['examples', 'A pink star outline beside a diagonal blue-to-pink gradient and a blue square with a yellow center.', 1104, 368],
+] as const) {
+  test(`desktop example image loads with a description on ${route}`, async ({ page }) => {
+    await page.goto(`/docs/start-here/${route}/`);
+    const image = page.locator('.sl-markdown-content').getByRole('img', { name: alt, exact: true });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute('src', /^\/_astro\//);
+    await expect(image).toHaveAttribute('width', String(width));
+    await expect(image).toHaveAttribute('height', String(height));
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  });
+}
+
 test('outline pages are marked as coming with artic 0.1', async ({ page }) => {
   await page.goto('/docs/guides/bind-a-list/');
   await expect(page.locator('.outline')).toContainText('Coming with artic 0.1');
@@ -115,7 +130,14 @@ test.describe('docs layout at 1920px', () => {
 });
 
 test.describe('code blocks', () => {
-  for (const path of ['/docs/contributing/architecture/', '/docs/contributing/spec/technical-spec/']) {
+  for (const path of [
+    '/docs/contributing/architecture/',
+    '/docs/contributing/spec/technical-spec/',
+    '/docs/concepts/signals/',
+    '/docs/concepts/layout/',
+    '/docs/concepts/host-and-renderer/',
+    '/docs/start-here/project-tour/',
+  ]) {
     test(`mermaid fences render as diagrams on ${path}`, async ({ page }) => {
       await page.goto(path);
       const diagrams = page.locator('.sl-markdown-content pre.mermaid');
@@ -283,6 +305,11 @@ test.describe('mermaid diagram placement', () => {
 
 test.describe('previous and next links', () => {
   test.use({ viewport: { width: 1920, height: 1000 } });
+
+  test('Examples leads into Signals', async ({ page }) => {
+    await page.goto('/docs/start-here/examples/');
+    await expect(page.locator('.pagination-links a[rel="next"]')).toHaveAttribute('href', '/docs/concepts/signals/');
+  });
 
   test('sit at the two edges of the text column, at a compact size', async ({ page }) => {
     await page.goto('/docs/concepts/signals/');

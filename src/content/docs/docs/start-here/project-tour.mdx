@@ -3,20 +3,43 @@ title: A tour of a project
 description: Follow the Hello example from a XAML view through the build script to the Rust entry point.
 ---
 
-In the [Hello example](https://github.com/wolfware-labs/artic/tree/main/crates/artic-examples/examples/hello), the greeting lives in the view and the window starts in Rust. The paths below are relative to `crates/artic-examples/`.
+import { Aside, FileTree } from '@astrojs/starlight/components';
 
-## Build the view
+If you've run Hello, use this tour to find where its greeting, generated view and window startup come from. In `crates/artic-examples/examples/hello/`, open `app.xaml` to change the greeting or `main.rs` to change how the app starts.
 
-In `Cargo.toml`, the `hello` example points to `examples/hello/main.rs`. The build dependency on `artic` enables `xaml-compiler`. Cargo runs `build.rs`, which calls `artic::xaml::compile_dir` on the `examples/hello` directory using artic's XAML namespaces.
+<FileTree>
 
-## Follow the view into Rust
+- crates/
+  - artic-examples/
+    - Cargo.toml
+    - build.rs
+    - examples/
+      - hello/
+        - app.xaml
+        - app.rs
+        - main.rs
 
-1. Open `examples/hello/app.xaml`. The `Application` declares `hello::app::HelloApp` as its `x:Class`. Its `Surface` holds the border and both lines of text.
-2. Open `app.rs` in the same directory. The `HelloApp` struct carries `#[artic::ui_class("app.xaml")]`, which associates the Rust type with the view.
-3. In `main.rs`, `artic::App::new` takes `HelloApp::create` as the function that builds the view. `artic::run` starts the app with a winit host and a Vello renderer.
+</FileTree>
 
-## View-models, styles and resources
+## Follow the build
 
-The greeting in `app.xaml` is a literal string. Deriving a Rust view-model and binding a view to its fields are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). Style selectors and resource lookups are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5).
+In `crates/artic-examples/Cargo.toml`, the example package enables the `artic` crate's `xaml-compiler` feature for its build script. The build script passes the Hello directory and artic's XAML namespaces to `artic::xaml::compile_dir`. The view compiler generates Rust for the view.
 
-To change what the window says, edit `app.xaml` and [run the example again](/docs/start-here/first-app/). For what happens after startup, follow a frame through the [host and renderer](/docs/concepts/host-and-renderer/).
+```mermaid
+flowchart TD
+    example["artic-examples build.rs"] --> facade["artic::xaml::compile_dir"]
+    facade --> compiler["artic-view-compiler"]
+    compiler --> view["Generated Rust view"]
+```
+
+## Find the entry point
+
+1. In `app.xaml`, `x:Class="hello::app::HelloApp"` identifies the view's Rust type. The `Surface` contains the greeting.
+2. In `app.rs`, `#[artic::ui_class("app.xaml")]` associates `HelloApp` with that file.
+3. In `main.rs`, `artic::App::new` takes `HelloApp::create` as the function that builds the tree. `artic::run` starts the app with its winit host and Vello renderer.
+
+<Aside type="tip" title="Edit the source view">
+Change the greeting in `crates/artic-examples/examples/hello/app.xaml`. The next build generates the Rust view again.
+</Aside>
+
+Deriving a view-model and binding to its fields are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). Style selectors and resource lookup are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5).

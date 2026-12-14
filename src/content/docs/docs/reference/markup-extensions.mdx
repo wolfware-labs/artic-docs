@@ -3,10 +3,28 @@ title: Markup extensions
 description: Write a literal opening brace in a XAML attribute and recognize unsupported value providers.
 ---
 
-A XAML attribute value that starts with `{` introduces a markup extension. To display text that starts with a brace, prefix the value with `{}`. For example, `Text="{}{0}"` on a `TextBlock` displays `{0}`, including both braces.
+import { Aside } from '@astrojs/starlight/components';
 
-## Binding and resource lookups
+If your label starts with an opening brace, you can make XAML display it literally. Try this line in the [Hello view](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/app.xaml) and rebuild the app.
 
-artic can parse extension syntax before it can supply the value an extension names. A view using `{Binding}` reports a diagnostic pointing to the [typed bindings issue](https://github.com/wolfware-labs/artic/issues/94). See [Compiled bindings](/docs/concepts/compiled-bindings/) for the planned field checks and modes.
+```xml
+<TextBlock Text="{}{0}"/>
+```
 
-`StaticResource` and `DynamicResource` also report diagnostics. Their lookups are tracked in the [static resource issue](https://github.com/wolfware-labs/artic/issues/112) and the [dynamic resource issue](https://github.com/wolfware-labs/artic/issues/113). An unrecognized extension name produces an unknown value provider error.
+The window shows `{0}`. The parser consumes the leading `{}` and keeps the rest of the attribute as text.
+
+## Read an attribute value
+
+| Attribute | Result |
+| --- | --- |
+| `Text="Hello from artic"` | Displays `Hello from artic`. |
+| `Text="{}{0}"` | Displays `{0}`, including both braces. |
+| `Text="{Binding}"` | Reports a diagnostic for the [typed bindings issue](https://github.com/wolfware-labs/artic/issues/94). |
+
+<Aside type="tip" title="When braces belong in the label">
+Put the escape at the start of the attribute value. Without it, a leading brace introduces a markup extension. An unrecognized extension name produces an unknown value provider error.
+</Aside>
+
+## Resource lookups
+
+`StaticResource` and `DynamicResource` also produce diagnostics. The planned lookups are tracked in the [static resource issue](https://github.com/wolfware-labs/artic/issues/112) and the [dynamic resource issue](https://github.com/wolfware-labs/artic/issues/113).

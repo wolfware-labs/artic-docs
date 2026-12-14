@@ -3,14 +3,27 @@ title: Styling
 description: How a property chooses between a local value, a style value and its default.
 ---
 
-A property can hold values from several sources at once. For a property without inheritance, the highest occupied precedence level supplies the value you read. Clearing that level reveals the value underneath.
+import { Aside } from '@astrojs/starlight/components';
 
-## Overriding a background
+When a Rust property seems to ignore a write, check which source supplies its effective value. You can override a background locally, update its style underneath, then clear the override to reveal the updated color.
 
-Suppose a background defaults to white. In Rust, calling `set_at(Precedence::StyleSetter, blue)` on the property supplies blue at the style level. Calling `set(red)` supplies a local value, so the background becomes red. If you change the style value to green while the local value is set, the background stays red. Calling `clear(Precedence::Local)` then reveals green.
+## Predict the background
 
-This example uses the property API directly. A local value takes precedence even when the style value was written more recently. The [property API](https://github.com/wolfware-labs/artic/blob/main/crates/artic-core/src/property.rs) lists the levels in order.
+Suppose a background defaults to white. These writes use the Rust property API directly. Follow the writes from top to bottom on the same property.
 
-## Planned styling features
+| Action | Style value | Local value | Result |
+| --- | --- | --- | --- |
+| Set the style | Blue | Empty | Blue |
+| Set a local value | Blue | Red | Red |
+| Update the style | Green | Red | Red |
+| Clear the local value | Green | Empty | Green |
 
-Matching elements with selectors, applying setters and looking up resources in dictionaries are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5). Theme tokens and the default theme are planned for [M5 Theme](https://github.com/wolfware-labs/artic/milestone/10).
+`set_at(Precedence::StyleSetter, value)` writes the style value. `set(value)` writes the local value. `clear(Precedence::Local)` removes that override. The [property API](https://github.com/wolfware-labs/artic/blob/main/crates/artic-core/src/property.rs) lists all levels in priority order.
+
+<Aside type="tip" title="Check the winning level">
+A newer style write can sit underneath an older local value. Read `effective_source()` to see which level supplies the value you see.
+</Aside>
+
+## Styles in XAML
+
+Selector matching, applying setters and looking up resources in dictionaries are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5). Theme tokens and the default theme are planned for [M5 Theme](https://github.com/wolfware-labs/artic/milestone/10).

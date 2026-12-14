@@ -1,9 +1,12 @@
 ---
 title: Signals
 description: When a signal write changes a memo and when an effect runs.
+prev: { link: /docs/start-here/examples/, label: Examples }
 ---
 
-Use a `Signal<T>` for a value you can change and a `Memo<T>` for a value you can calculate from it. For example, a checkout can store a price and a quantity. The total needs no setter of its own.
+import { Aside } from '@astrojs/starlight/components';
+
+If your Rust code stores a price and a quantity, you can derive a total that follows both. Put the editable values in signals and the calculation in a memo.
 
 ```rust
 use artic_core::reactive::{Memo, Signal};
@@ -17,12 +20,21 @@ price.set(11);
 assert_eq!(total.get(), 33);
 ```
 
-The first read of `total` runs the closure. Reading `price` and `quantity` inside it subscribes the memo to both. Further reads reuse the result. Changing the price marks the memo for recalculation, and the next read produces 33.
+## Follow a price change
 
-## Effects and cleanup
+The first read of `total` computes the product and tracks both inputs. Later reads reuse it. Writing `11` to `price` marks the memo dirty. The next read computes `33`.
 
-Use `effect` when a change should do something, such as write the total to a log. An effect runs once when you create it and tracks the signals and memos it reads. After a write, pending effects run when you call `flush_effects` or finish the outermost `batch`. In a running app, the dispatcher also flushes pending effects after each task it runs.
+```mermaid
+flowchart TD
+    price["Signal: price"] --> total["Memo: total"]
+    quantity["Signal: quantity"] --> total
+    total --> log["Effect that reads total"]
+```
 
-To give a view's reactive values a common lifetime, create them inside `Scope::run`. Calling `dispose` on that scope frees its signals, memos and effects, including those in child scopes. Its effects then stop running when the price changes.
+An effect lets the change do something outside the calculation, such as writing the total to a log. An effect that reads `total` runs once on creation and subscribes to the memo.
 
-For the planned M3 support for connecting view-model fields to XAML, see [Compiled bindings](/docs/concepts/compiled-bindings/).
+<Aside type="tip" title="Reading and flushing happen at different times">
+Reading the memo gets the new total. To run pending effects in standalone code, call `flush_effects` or finish the outermost `batch`. In an app, the dispatcher flushes after each task it runs.
+</Aside>
+
+For a view with several reactive values, create them inside `Scope::run`. Disposing the scope frees its signals, memos and effects, including those in child scopes.
