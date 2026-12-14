@@ -3,20 +3,36 @@ title: Your first app
 description: Run the Hello desktop example and change the greeting in its XAML view.
 ---
 
-The `hello` example is a small desktop app you can edit. Start in the root of your [source checkout](/docs/start-here/install/) in a desktop session.
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-## Open the window
+With a [source checkout](/docs/start-here/install/) and a desktop session, you can open a window and change what it says by editing one XAML attribute.
 
-```sh
-cargo run --locked -p artic-examples --example hello
-```
+<Steps>
 
-Look for a window titled **Hello**. Inside its border, the first line reads `Hello from artic`. A second line describes the XAML view. Close the window to return to your terminal.
+1. **Open Hello.** Run the checked-in example from the root of the framework checkout.
 
-## Change the greeting
+   ```sh
+   cargo run --locked -p artic-examples --example hello
+   ```
 
-Open `crates/artic-examples/examples/hello/app.xaml`. On the first `TextBlock`, change `Text="Hello from artic"` to `Text="Hello, Ada"`. Save the file and run the same Cargo command again. The build script recompiles the view and the first line now reads `Hello, Ada`.
+   The window is titled **Hello**. Inside its blue border, the greeting sits above a line describing the view.
 
-Hello uses a compiled view. In a debug app that opts into hot reload, the watcher can reload a saved view and pass the result to the app. Automatically replacing the displayed subtree is planned for [M2 Both paths](https://github.com/wolfware-labs/artic/issues/64).
+   ![Hello from artic above the words "A view written in XAML, with its code in Rust" inside a blue border.](/examples/hello.png)
 
-Creating a fresh project with `cargo artic new` is planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/issues/166). See [A tour of a project](/docs/start-here/project-tour/) to follow the greeting from the XAML file to the Rust entry point.
+2. **Change the first line.** Close the window to return to your terminal. In `crates/artic-examples/examples/hello/app.xaml`, replace the first `TextBlock` with this line.
+
+   ```xml
+   <TextBlock Text="Hello, Ada" FontSize="28"/>
+   ```
+
+3. **See the result.** Save the file and run the same Cargo command. The build script recompiles the view. The first line now reads `Hello, Ada`. The second line still describes the view.
+
+</Steps>
+
+<Aside type="note" title="When to rebuild">
+Hello uses a compiled view. A debug app can opt into a watcher that reloads a saved view and passes the result to a callback. Automatically replacing the displayed subtree is planned for [M2 Both paths](https://github.com/wolfware-labs/artic/issues/64).
+</Aside>
+
+Project creation with `cargo artic new` is planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/issues/166).
+
+**Next** · [Trace the greeting from XAML to the Rust entry point](/docs/start-here/project-tour/).

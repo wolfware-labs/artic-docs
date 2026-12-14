@@ -67,6 +67,18 @@ test('examples page links each runnable example to its source', async ({ page })
   await expect(content.locator('.outline')).toHaveCount(0);
 });
 
+for (const [route, subject] of [
+  ['first-app', /Hello from artic/i],
+  ['examples', /star/i],
+] as const) {
+  test(`desktop example image loads with a description on ${route}`, async ({ page }) => {
+    await page.goto(`/docs/start-here/${route}/`);
+    const image = page.locator('.sl-markdown-content').getByRole('img', { name: subject });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  });
+}
+
 test('outline pages are marked as coming with artic 0.1', async ({ page }) => {
   await page.goto('/docs/guides/bind-a-list/');
   await expect(page.locator('.outline')).toContainText('Coming with artic 0.1');
@@ -115,7 +127,14 @@ test.describe('docs layout at 1920px', () => {
 });
 
 test.describe('code blocks', () => {
-  for (const path of ['/docs/contributing/architecture/', '/docs/contributing/spec/technical-spec/']) {
+  for (const path of [
+    '/docs/contributing/architecture/',
+    '/docs/contributing/spec/technical-spec/',
+    '/docs/concepts/signals/',
+    '/docs/concepts/layout/',
+    '/docs/concepts/host-and-renderer/',
+    '/docs/start-here/project-tour/',
+  ]) {
     test(`mermaid fences render as diagrams on ${path}`, async ({ page }) => {
       await page.goto(path);
       const diagrams = page.locator('.sl-markdown-content pre.mermaid');

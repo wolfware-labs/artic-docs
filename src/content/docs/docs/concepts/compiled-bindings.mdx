@@ -3,12 +3,27 @@ title: Compiled bindings
 description: What the view compiler checks and which XAML binding features are planned.
 ---
 
-The view compiler checks literal property values and generates Rust code that builds the elements. For example, it can check the literal spacing on a panel. Connecting a property to a changing view-model field is planned separately. Using `{Binding}` in XAML produces a diagnostic pointing to [the typed-bindings issue](https://github.com/wolfware-labs/artic/issues/94).
+import { Aside } from '@astrojs/starlight/components';
+
+If you are writing a XAML view, you can have the compiler check a fixed property value. Try the spacing used by the [Hello view](https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/hello/app.xaml).
+
+```xml
+<StackPanel Spacing="8">
+  <TextBlock Text="Hello from artic"/>
+  <TextBlock Text="A view written in XAML, with its code in Rust"/>
+</StackPanel>
+```
+
+Inside Hello's UI namespace, `Spacing` is a numeric property. The view compiler checks the literal and generates Rust that builds the panel and its children. [Run Hello](/docs/start-here/first-app/) to see the gap between the two lines.
+
+<Aside type="note" title="When you need the value to change">
+Writing `{Binding}` in the attribute produces a diagnostic pointing to [typed bindings](https://github.com/wolfware-labs/artic/issues/94). A numeric literal such as `8` already works.
+</Aside>
 
 ## Planned for M3 Interaction
 
-- `x:DataType` will name the view-model type used to check a binding path. The compiler work covers generated field access and diagnostics for an unknown field or a value of the wrong type. [Typed bindings](https://github.com/wolfware-labs/artic/issues/94)
-- The planned modes are `OneTime` for an initial copy, `OneWay` for updates from the source, and `TwoWay` for updates in both directions. [Binding modes](https://github.com/wolfware-labs/artic/issues/94)
-- Resolving bindings when hot reload loads a view is a separate [loader task](https://github.com/wolfware-labs/artic/issues/96).
+- **Field checks.** `x:DataType` will name the view-model type. The compiler work covers generated field access and diagnostics for an unknown field or an incompatible value. [Typed bindings](https://github.com/wolfware-labs/artic/issues/94)
+- **Update direction.** `OneTime` will copy an initial value. `OneWay` will follow changes from the source. `TwoWay` will carry changes in both directions. [Binding modes](https://github.com/wolfware-labs/artic/issues/94)
+- **Loaded views.** Resolving bindings when hot reload loads a view is a separate [loader task](https://github.com/wolfware-labs/artic/issues/96).
 
-For a working example of a value that updates when its inputs change, see [Signals](/docs/concepts/signals/).
+**Next** · [Build a changing value in Rust with signals and a memo](/docs/concepts/signals/).

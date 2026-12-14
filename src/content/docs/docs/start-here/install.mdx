@@ -3,20 +3,40 @@ title: Install
 description: Set up a source checkout to run the desktop examples or install the cargo artic command.
 ---
 
-To run your first artic window, install [rustup](https://rustup.rs/) and get a copy of the [framework source](https://github.com/wolfware-labs/artic). From a terminal with Git installed, run:
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-```sh
-git clone https://github.com/wolfware-labs/artic.git
-cd artic
-```
+If you want to run an artic desktop example, start with the framework checkout. You can open your first window with Cargo. Install the extra command below if you also want to inspect artic's CLI.
 
-Run Cargo commands from this directory. Its `rust-toolchain.toml` tells rustup which Rust toolchain the workspace uses. You can now [run the Hello app](/docs/start-here/first-app/) using Cargo alone.
+<Steps>
 
-If you also want the `cargo artic` usage screen, install the command from the checkout:
+1. **Get the source.** With Git and [rustup](https://rustup.rs/) installed, clone the framework and enter its directory.
 
-```sh
-cargo install --locked --path crates/artic-cli
-cargo artic
-```
+   ```sh
+   git clone https://github.com/wolfware-labs/artic.git
+   cd artic
+   ```
 
-Cargo installs a binary named `cargo-artic`. If Cargo cannot find the subcommand, check that the install directory it printed is on your `PATH`. The [CLI reference](/docs/reference/cli/) explains what the usage screen lists.
+2. **Check the workspace toolchain.** Ask Cargo which version it will use in this checkout.
+
+   ```sh
+   cargo --version
+   ```
+
+   The checkout contains `rust-toolchain.toml`. Rustup uses that file to select the project's Rust toolchain.
+
+3. **Optionally install the CLI.** To see the available command names, install the binary from this checkout.
+
+   ```sh
+   cargo install --locked --path crates/artic-cli
+   cargo artic
+   ```
+
+   The first line of output is `Usage: cargo artic <command>`. The [CLI reference](/docs/reference/cli/) explains what each name refers to.
+
+</Steps>
+
+<Aside type="tip" title="If Cargo cannot find the subcommand">
+Check that the install directory printed by Cargo is on your `PATH`. Cargo looks there for an executable named `cargo-artic`.
+</Aside>
+
+**Next** · [Run Hello and change its greeting](/docs/start-here/first-app/).
