@@ -5,7 +5,7 @@ description: Follow the Hello example from a XAML view through the build script 
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 
-If you've run Hello, use this tour to find where its greeting, generated view and window startup come from. To change the words, open `app.xaml`. To change how the app starts, open `main.rs`.
+If you've run Hello, use this tour to find where its greeting, generated view and window startup come from. In `crates/artic-examples/examples/hello/`, open `app.xaml` to change the greeting or `main.rs` to change how the app starts.
 
 <FileTree>
 
@@ -23,7 +23,7 @@ If you've run Hello, use this tour to find where its greeting, generated view an
 
 ## Follow the build
 
-In `Cargo.toml`, the example package enables the `artic` crate's `xaml-compiler` feature for its build script. The build script passes the Hello directory and artic's XAML namespaces to `artic::xaml::compile_dir`. The view compiler generates Rust for the view.
+In `crates/artic-examples/Cargo.toml`, the example package enables the `artic` crate's `xaml-compiler` feature for its build script. The build script passes the Hello directory and artic's XAML namespaces to `artic::xaml::compile_dir`. The view compiler generates Rust for the view.
 
 ```mermaid
 flowchart TD
@@ -39,7 +39,7 @@ flowchart TD
 3. In `main.rs`, `artic::App::new` takes `HelloApp::create` as the function that builds the tree. `artic::run` starts the app with its winit host and Vello renderer.
 
 <Aside type="tip" title="Edit the source view">
-Change the greeting in `examples/hello/app.xaml`. The next build generates the Rust view again.
+Change the greeting in `crates/artic-examples/examples/hello/app.xaml`. The next build generates the Rust view again.
 </Aside>
 
 Deriving a view-model and binding to its fields are planned for [M3 Interaction](https://github.com/wolfware-labs/artic/milestone/4). Style selectors and resource lookup are planned for [M4 Styling](https://github.com/wolfware-labs/artic/milestone/5).
