@@ -17,4 +17,6 @@ Look for a window titled **Hello**. Inside its border, the first line reads `Hel
 
 Open `crates/artic-examples/examples/hello/app.xaml`. On the first `TextBlock`, change `Text="Hello from artic"` to `Text="Hello, Ada"`. Save the file and run the same Cargo command again. The build script recompiles the view and the first line now reads `Hello, Ada`.
 
-See [A tour of a project](/docs/start-here/project-tour/) to follow the greeting from the XAML file to the Rust entry point.
+Hello uses a compiled view. In a debug app that opts into hot reload, the watcher can reload a saved view and pass the result to the app. Automatically replacing the displayed subtree is planned for [M2 Both paths](https://github.com/wolfware-labs/artic/issues/64).
+
+Creating a fresh project with `cargo artic new` is planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/issues/166). See [A tour of a project](/docs/start-here/project-tour/) to follow the greeting from the XAML file to the Rust entry point.

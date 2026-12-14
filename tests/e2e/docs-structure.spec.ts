@@ -56,6 +56,14 @@ test('examples page links each runnable example to its source', async ({ page })
       'href', `https://github.com/wolfware-labs/artic/blob/main/crates/artic-examples/examples/${file}`,
     );
   }
+  const planned = content.getByText(
+    'The todo, settings and master-detail apps are planned for M9 Accessibility and polish.',
+    { exact: true },
+  );
+  await expect(planned).toBeVisible();
+  await expect(planned.getByRole('link', { name: 'M9 Accessibility and polish' })).toHaveAttribute(
+    'href', 'https://github.com/wolfware-labs/artic/milestone/8',
+  );
   await expect(content.locator('.outline')).toHaveCount(0);
 });
 
@@ -70,11 +78,11 @@ test('an outline with headings keeps the lead and the list', async ({ page }) =>
   await expect(page.locator('.outline ul li').first()).toBeVisible();
 });
 
-test('reference links to the Rust API repository', async ({ page }) => {
+test('controls reference links to the control definitions', async ({ page }) => {
   await page.goto('/docs/reference/controls/');
-  await expect(
-    page.locator('main a[href="https://github.com/wolfware-labs/artic"]').first(),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rust control definitions', exact: true })).toHaveAttribute(
+    'href', 'https://github.com/wolfware-labs/artic/tree/main/crates/artic-controls/src',
+  );
 });
 
 test.describe('docs layout at 1920px', () => {

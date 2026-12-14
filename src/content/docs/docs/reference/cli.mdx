@@ -5,6 +5,10 @@ description: What cargo artic prints and how to run an example from the framewor
 
 After you [install the command from source](/docs/start-here/install/), run `cargo artic` to print its usage. The output starts with `Usage: cargo artic <command>` and ends with `No commands are implemented yet.`
 
-The usage screen lists `check`, `new`, `schema`, `inspect`, `ios`, `android` and `lsp`. Passing any of those names prints the same usage text. For example, `cargo artic new` exits without creating a project.
+Passing a command name prints the same usage text. For example, `cargo artic new` exits without creating a project. The listed commands are planned for these milestones:
 
-To open a window from the checkout, use Cargo’s example runner. [Run your first app](/docs/start-here/first-app/).
+- `ios` and `android` will generate platform shell projects. Both are planned for [M7 Mobile](https://github.com/wolfware-labs/artic/milestone/7).
+- `new` for project creation, `inspect` for examining a running app and `schema` for generating an XSD are planned for [M9 Accessibility and polish](https://github.com/wolfware-labs/artic/milestone/8).
+- `check` for XAML diagnostics and `lsp` for starting the language server are planned for [M10 Language server](https://github.com/wolfware-labs/artic/milestone/9).
+
+To open a window from the checkout, use Cargo's example runner. [Run your first app](/docs/start-here/first-app/).
