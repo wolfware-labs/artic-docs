@@ -1,10 +1,10 @@
 ---
 title: CLI
-description: The commands cargo artic provides.
+description: What cargo artic prints and how to run an example from the framework checkout.
 ---
 
-import Outline from '../../../../components/docs/Outline.astro';
+After you [install the command from source](/docs/start-here/install/), run `cargo artic` to print its usage. The output starts with `Usage: cargo artic <command>` and ends with `No commands are implemented yet.`
 
-<Outline purpose="The commands cargo artic provides." headings={['Commands', 'Options']} />
+The usage screen lists `check`, `new`, `schema`, `inspect`, `ios`, `android` and `lsp`. Passing any of those names prints the same usage text. For example, `cargo artic new` exits without creating a project.
 
-The Rust API will be linked from docs.rs once artic is published. Until then, the source is on [GitHub](https://github.com/wolfware-labs/artic).
+To open a window from the checkout, use Cargo’s example runner. [Run your first app](/docs/start-here/first-app/).
