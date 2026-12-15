@@ -56,6 +56,12 @@ describe('docsDecision', () => {
     ['kind/decision', ['kind/decision']],
     ['kind/spike', ['kind/spike']],
     ['a feature with area and stage labels', ['kind/feature', 'area/core', 'release/mvp']],
+    ['kind:bug, the old separator on a new name', ['kind:bug']],
+    ['kind/bugs, a plural', ['kind/bugs']],
+    ['kind/infrastructure, a listed name as its prefix', ['kind/infrastructure']],
+    ['kind:infra, the old separator on a listed name', ['kind:infra']],
+    ['kind/tracker, a near spelling of kind/tracking', ['kind/tracker']],
+    ['area/debugger, a label that only contains bug', ['area/debugger']],
     ['an unlabeled issue', []],
   ])('files %s closed as completed', (_name, labels) => {
     expect(docsDecision(issue({}, labels))).toEqual({ file: true });
@@ -64,6 +70,8 @@ describe('docsDecision', () => {
   test.each([
     ['a bug', issue({}, ['type:bug']), /bug/],
     ['kind/bug', issue({}, ['kind/bug']), /bug/],
+    ['type:bug with kind/bug', issue({}, ['type:bug', 'kind/bug']), /bug/],
+    ['kind/infra with type:infra, reported in list order', issue({}, ['kind/infra', 'type:infra']), /type:infra/],
     ['kind/bug with kind/infra', issue({}, ['kind/bug', 'kind/infra']), /kind\/infra/],
     ['an infra issue', issue({}, ['type:infra']), /type:infra/],
     ['a test issue', issue({}, ['type:test']), /type:test/],
@@ -102,6 +110,7 @@ describe('docsDecision', () => {
   test.each([
     ['a bug with docs-workaround', issue({}, ['type:bug', 'docs-workaround'])],
     ['kind/bug with docs-workaround', issue({}, ['kind/bug', 'docs-workaround'])],
+    ['type:bug with kind/bug and docs-workaround', issue({}, ['type:bug', 'kind/bug', 'docs-workaround'])],
     ['kind/bug closed as not planned with docs-workaround', issue({ state_reason: 'not_planned' }, ['kind/bug', 'docs-workaround'])],
     ['a not-planned close with docs-workaround', issue({ state_reason: 'not_planned' }, ['docs-workaround'])],
     ['a bug closed as not planned with docs-workaround', issue({ state_reason: 'not_planned' }, ['type:bug', 'docs-workaround'])],
