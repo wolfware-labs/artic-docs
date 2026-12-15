@@ -70,7 +70,7 @@ export function docsDecision(issue) {
   if (author && issue.closed_by?.login === author && !TEAM.includes(issue.author_association)) {
     return skip('the issue was closed by its author, who is not on the team');
   }
-  if (labels.includes('type:bug')) return skip(`a bug needs the ${DOCS_WORKAROUND} label to file`);
+  if (labels.includes('type:bug') || labels.includes('kind/bug')) return skip(`a bug needs the ${DOCS_WORKAROUND} label to file`);
   return { file: true };
 }
 

@@ -63,6 +63,8 @@ describe('docsDecision', () => {
 
   test.each([
     ['a bug', issue({}, ['type:bug']), /bug/],
+    ['kind/bug', issue({}, ['kind/bug']), /bug/],
+    ['kind/bug with kind/infra', issue({}, ['kind/bug', 'kind/infra']), /kind\/infra/],
     ['an infra issue', issue({}, ['type:infra']), /type:infra/],
     ['a test issue', issue({}, ['type:test']), /type:test/],
     ['an infra issue that is also a bug', issue({}, ['type:bug', 'type:infra']), /type:infra/],
@@ -99,6 +101,8 @@ describe('docsDecision', () => {
 
   test.each([
     ['a bug with docs-workaround', issue({}, ['type:bug', 'docs-workaround'])],
+    ['kind/bug with docs-workaround', issue({}, ['kind/bug', 'docs-workaround'])],
+    ['kind/bug closed as not planned with docs-workaround', issue({ state_reason: 'not_planned' }, ['kind/bug', 'docs-workaround'])],
     ['a not-planned close with docs-workaround', issue({ state_reason: 'not_planned' }, ['docs-workaround'])],
     ['a bug closed as not planned with docs-workaround', issue({ state_reason: 'not_planned' }, ['type:bug', 'docs-workaround'])],
     ['a close with no reason and docs-workaround', issue({ state_reason: null }, ['docs-workaround'])],
@@ -116,6 +120,8 @@ describe('docsDecision', () => {
   });
 
   test.each([
+    ['Kind/Bug', 'Docs-Workaround'],
+    ['KIND/BUG', 'DOCS-WORKAROUND'],
     ['Type:Bug', 'Docs-Workaround'],
     ['TYPE:BUG', 'DOCS-WORKAROUND'],
   ])('reads labels without regard to case: %s with %s', (type, workaround) => {

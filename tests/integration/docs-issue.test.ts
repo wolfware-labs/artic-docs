@@ -78,6 +78,7 @@ describe('docs-issue script against a fake GitHub', () => {
   });
 
   it.each([
+    ['kind/bug', 'a bug needs the docs-workaround label to file'],
     ['type:infra', 'type:infra issues never change what users read'],
     ['kind/infra', 'kind/infra issues never change what users read'],
     ['kind/test', 'kind/test issues never change what users read'],
