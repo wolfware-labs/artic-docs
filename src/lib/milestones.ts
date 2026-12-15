@@ -41,6 +41,13 @@ export function parseTitle(title: string): { code: string; n: number | undefined
     : { code: '', n: undefined, name: title.trim() };
 }
 
+function stageOf(title: string) {
+  const { code, n, name } = parseTitle(title);
+  if (n === undefined) return undefined;
+  const stage = stages.find((candidate) => candidate.codes.includes(n));
+  return stage && { stage, code, n, name };
+}
+
 /** "1 issue", "9 issues". */
 export function issueCount(n: number): string {
   return `${n} ${n === 1 ? 'issue' : 'issues'}`;
@@ -130,19 +137,15 @@ export async function fetchRoadmap({
 }
 
 /**
- * The roadmap for this build: live from GitHub, or the whole committed snapshot when
- * ROADMAP_OFFLINE is set or any request fails, so the page never mixes the two.
+ * Use the committed snapshot when offline, when the request fails, or when the live
+ * tracker has no milestone of the featured stage.
  */
 export async function loadRoadmap(options: Options = {}): Promise<Roadmap> {
   if (process.env.ROADMAP_OFFLINE) return fallback;
   try {
     const live = await fetchRoadmap(options);
-    const mvp = stages.find((stage) => stage.feature);
-    const hasMvp = live.milestones.some(({ title }) => {
-      const { n } = parseTitle(title);
-      return n !== undefined && mvp?.codes.includes(n);
-    });
-    if (!hasMvp) throw new Error('the live tracker contains no MVP milestone');
+    const featured = live.milestones.some(({ title }) => stageOf(title)?.stage.feature);
+    if (!featured) throw new Error('the live tracker contains no MVP milestone');
     return live;
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
@@ -177,14 +180,14 @@ type RoadmapStage = Stage & { items: RoadmapItem[] };
 
 /** Group milestones by numeric M-code, warn about missing assignments, and omit empty stages. */
 export function roadmapView({ milestones }: Roadmap): RoadmapStage[] {
-  const assigned = new Set(stages.flatMap((stage) => stage.codes));
   const byCode = new Map<number, RoadmapItem[]>();
   for (const milestone of milestones) {
-    const { code, n, name } = parseTitle(milestone.title);
-    if (n === undefined || !assigned.has(n)) {
+    const match = stageOf(milestone.title);
+    if (!match) {
       console.warn(`roadmap: no stage for milestone "${milestone.title}"`);
       continue;
     }
+    const { code, n, name } = match;
     const items = byCode.get(n) ?? [];
     items.push({
       ...milestone,

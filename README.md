@@ -101,7 +101,7 @@ The roadmap groups GitHub milestones into MVP, Feature complete, and 1.0. The si
 
 When a milestone or its issue counts change, the framework can send `roadmap-changed` to rebuild the site. The dispatch uses the nightly build path and publishes an image with the run-number tag. Every run shares the `deploy` concurrency group. A newer dispatch can replace a queued push run, in which case the next push publishes the next site version.
 
-For an offline build, or if GitHub is unavailable, the site reads `src/data/roadmap.snapshot.json`. To refresh it, run this from the docs repository and save the output to that file:
+The site reads `src/data/roadmap.snapshot.json` when building offline, when GitHub is unavailable, or when the live tracker has no milestone in the featured MVP stage. To refresh it, run this from the docs repository and save the output to that file:
 
 ```sh
 gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \
