@@ -77,10 +77,15 @@ describe('docs-issue script against a fake GitHub', () => {
     expect(result.requests.filter((line) => line === 'POST https://api.github.com/repos/wolfware-labs/artic-docs/issues')).toHaveLength(1);
   });
 
-  it('exits 0 with a warning line for a skip, and files nothing', () => {
-    const result = runFake('type:infra');
+  it.each([
+    ['type:infra', 'type:infra issues never change what users read'],
+    ['kind/infra', 'kind/infra issues never change what users read'],
+    ['kind/test', 'kind/test issues never change what users read'],
+    ['kind/tracking', 'kind/tracking issues never change what users read'],
+  ])('skips %s with one warning and one GET', (label, reason) => {
+    const result = runFake(label);
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('::warning::artic#417 needs no docs issue: type:infra issues never change what users read');
+    expect(result.stdout.trimEnd()).toBe(`::warning::artic#417 needs no docs issue: ${reason}`);
     expect(result.requests).toEqual(['GET https://api.github.com/repos/wolfware-labs/artic/issues/417']);
   });
 });

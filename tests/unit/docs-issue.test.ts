@@ -51,6 +51,11 @@ describe('docsDecision', () => {
     ['a docs issue', ['type:docs']],
     ['a design issue', ['type:design']],
     ['a spike', ['type:spike']],
+    ['kind/feature', ['kind/feature']],
+    ['kind/docs', ['kind/docs']],
+    ['kind/decision', ['kind/decision']],
+    ['kind/spike', ['kind/spike']],
+    ['a feature with area and stage labels', ['kind/feature', 'area/core', 'release/mvp']],
     ['an unlabeled issue', []],
   ])('files %s closed as completed', (_name, labels) => {
     expect(docsDecision(issue({}, labels))).toEqual({ file: true });
@@ -63,6 +68,13 @@ describe('docsDecision', () => {
     ['an infra issue that is also a bug', issue({}, ['type:bug', 'type:infra']), /type:infra/],
     ['an infra issue with docs-workaround', issue({}, ['type:infra', 'docs-workaround']), /type:infra/],
     ['a test issue with docs-workaround', issue({}, ['docs-workaround', 'type:test']), /type:test/],
+    ['kind/infra', issue({}, ['kind/infra']), /kind\/infra/],
+    ['kind/test', issue({}, ['kind/test']), /kind\/test/],
+    ['kind/tracking', issue({}, ['kind/tracking']), /kind\/tracking/],
+    ['kind/infra with docs-workaround', issue({}, ['kind/infra', 'docs-workaround']), /kind\/infra/],
+    ['kind/test with docs-workaround', issue({}, ['kind/test', 'docs-workaround']), /kind\/test/],
+    ['kind/tracking with docs-workaround', issue({}, ['kind/tracking', 'docs-workaround']), /kind\/tracking/],
+    ['a stage tracker', issue({}, ['kind/tracking', 'release/mvp']), /kind\/tracking/],
     ['an open issue', issue({ state: 'open', state_reason: null }, ['type:feature']), /open/],
     ['an open issue with docs-workaround', issue({ state: 'open', state_reason: null }, ['docs-workaround']), /open/],
     ['a not-planned close', issue({ state_reason: 'not_planned' }, ['type:feature']), /completed/],
@@ -110,6 +122,11 @@ describe('docsDecision', () => {
     expect(docsDecision(issue({}, [type, workaround]))).toEqual({ file: true });
     expect(docsDecision(issue({}, [type])).file).toBe(false);
     expect(docsDecision(issue({}, ['Type:Infra', workaround])).file).toBe(false);
+  });
+
+  test.each(['Kind/Tracking', 'KIND/INFRA'])('always skips %s regardless of case', (kind) => {
+    expect(docsDecision(issue({}, [kind])).file).toBe(false);
+    expect(docsDecision(issue({}, [kind, 'Docs-Workaround'])).file).toBe(false);
   });
 
   test('refuses a pull request', () => {
