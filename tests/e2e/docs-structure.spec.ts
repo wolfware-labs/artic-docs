@@ -82,9 +82,9 @@ for (const [route, alt, width, height] of [
   });
 }
 
-test('outline pages are marked as coming with artic 0.1', async ({ page }) => {
+test('outline pages are marked as planned', async ({ page }) => {
   await page.goto('/docs/guides/bind-a-list/');
-  await expect(page.locator('.outline')).toContainText('Coming with artic 0.1');
+  await expect(page.locator('.outline')).toContainText('This page is planned.');
 });
 
 test('an outline with headings keeps the lead and the list', async ({ page }) => {

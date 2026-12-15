@@ -7,7 +7,7 @@ it('shows the outline status without a lead or a list when there are no headings
   const html = await container.renderToString(Outline, {
     props: { purpose: 'A future guide.', headings: [] },
   });
-  expect(html).toContain('Coming with artic 0.1');
+  expect(html).toContain('This page is planned.');
   expect(html).toContain('A future guide.');
   expect(html).not.toContain('This page will cover:');
   expect(html).not.toMatch(/<ul\b/);

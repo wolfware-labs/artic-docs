@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { releaseCopy } from '../../src/data/milestone-notes';
 import {
   contrast,
   expectNoHorizontalScroll,
@@ -16,25 +15,17 @@ type Milestone = { number: number; title: string; url: string; open: number; clo
 // exactly this snapshot. Expected figures are worked out here, not by the page's code.
 const snapshot = JSON.parse(readFileSync('src/data/roadmap.snapshot.json', 'utf8')) as {
   milestones: Milestone[];
-  current: { release: string; open: number; closed: number };
 };
 const codeOf = (m: Milestone) => Number(/^M(\d+)\s/.exec(m.title)?.[1]);
-// M0 to M4 ship as 0.1, then each milestone is a minor release of its own.
-const releaseOfCode = (n: number) => (n <= 4 ? '0.1' : `0.${n - 3}`);
-const { release } = snapshot.current;
 const byCode = [...snapshot.milestones].sort((a, b) => codeOf(a) - codeOf(b));
-const track = byCode.filter((m) => releaseOfCode(codeOf(m)) === release);
-const after = byCode.filter((m) => codeOf(m) > 4);
+const track = byCode.filter((m) => [0, 1, 2, 3, 4].includes(codeOf(m)));
+const feature = byCode.filter((m) => [5, 6, 7, 9, 10].includes(codeOf(m)));
+const web = byCode.filter((m) => codeOf(m) === 8);
 const nameOf = (m: Milestone) => m.title.replace(/^M\d+\s+/, '');
 const total = (m: Milestone) => m.open + m.closed;
 const plural = (n: number) => `${n} ${n === 1 ? 'issue' : 'issues'}`;
 const stateOf = (m: Milestone) =>
   m.closed > 0 && m.open === 0 ? 'Done' : m.closed > 0 ? 'In progress' : 'Planned';
-// A grid card says a finished milestone has shipped.
-const cardStateOf = (m: Milestone) => (stateOf(m) === 'Done' ? 'Released' : stateOf(m));
-const [first, last] = [track[0], track[track.length - 1]].map(codeOf);
-const span = track.length === 1 ? `milestone M${first}` : `milestones M${first} to M${last}`;
-
 const columns = async (page: Page, selector: string) => {
   const tops = await page
     .locator(selector)
@@ -47,7 +38,7 @@ test.describe('roadmap', () => {
     await page.goto('/');
   });
 
-  test("the track lists the current release's milestones, with links", async ({ page }) => {
+  test("the MVP track lists its milestones with links", async ({ page }) => {
     const items = page.locator('#roadmap .track [data-code]');
     await expect(items).toHaveCount(track.length);
     expect(await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
@@ -63,62 +54,53 @@ test.describe('roadmap', () => {
     }
   });
 
-  test("the big card shows the current release's label counts", async ({ page }) => {
-    const { open, closed } = snapshot.current;
-    const card = page.locator('#roadmap .release');
-    await expect(card.locator('.ver')).toHaveText(release);
-    await expect(card.locator('.pct')).toHaveText(`${Math.floor((100 * closed) / (open + closed))}%`);
-    await expect(card.locator('.closed')).toHaveText(`${closed} of ${open + closed} issues closed`);
-    await expect(card.getByRole('img', { name: `${closed} of ${open + closed} issues closed` })).toBeVisible();
-    await expect(page.locator('#roadmap h2')).toHaveText(`The road to artic ${release}.`);
-    const lede = releaseCopy[release] ? `${releaseCopy[release].lede} ` : '';
-    await expect(page.locator('#roadmap .one')).toHaveText(
-      `${lede}${release} is ${span}, every issue labelled release:${release}. ` +
-        'The bars move as issues close.',
-    );
-  });
-
-  test('the 0.1 card shows its words and the four highlights', async ({ page }) => {
-    test.skip(release !== '0.1', 'the snapshot has moved past 0.1');
-    const card = page.locator('#roadmap .release');
-    const copy = releaseCopy['0.1'];
-    await expect(card.locator('.pill')).toHaveText('MVP · desktop');
-    await expect(card.locator('h3')).toHaveText('Build and style a real desktop app in XAML and Rust.');
+  test('the MVP shows combined milestone progress and four desktop highlights', async ({ page }) => {
+    const count = track.reduce((sum, m) => sum + total(m), 0);
+    const closed = track.reduce((sum, m) => sum + m.closed, 0);
+    const card = page.locator('#roadmap #mvp');
+    await expect(card.locator('h3')).toHaveText('MVP');
+    await expect(card.locator('.goal')).toHaveText('Build and style a real desktop app in XAML and Rust.');
     await expect(card.locator('.sub')).toHaveText('Windows, macOS and Linux.');
-    await expect(card.locator('.highlights li b')).toHaveText(copy.highlights.map((h) => h.title));
-    await expect(card.locator('.highlights li span')).toHaveText(copy.highlights.map((h) => h.text));
+    await expect(card.locator('.pct')).toHaveText(`${Math.floor(100 * closed / count)}%`);
+    await expect(card.getByRole('img', { name: `${closed} of ${count} issues closed`, exact: true })).toBeVisible();
+    await expect(card.locator('.highlights li b')).toHaveText([
+      'XAML: hot reload, then compile', 'Real input', 'MVVM', 'Your own styles',
+    ]);
   });
 
-  test('leaves out the copy the user removed', async ({ page }) => {
-    const text = await page.locator('#roadmap').innerText();
-    for (const gone of ['issues to go', 'Not in 0.1', 'ships as its own release', 'Want a note']) {
-      expect(text).not.toContain(gone);
-    }
+  test('shows the three stages and the API freeze', async ({ page }) => {
+    const roadmap = page.locator('#roadmap');
+    await expect(roadmap.locator('h2')).toHaveText('From a desktop app to a stable API.');
+    await expect(roadmap.locator('h3')).toHaveText(['MVP', 'Feature complete', '1.0']);
+    await expect(roadmap.locator('#stable')).toContainText('The freeze has no tracking milestone yet.');
+    const text = await roadmap.innerText();
+    expect(text).not.toMatch(/\b0\.\d+\b/);
+    for (const gone of ['issues to go', 'Want a note']) expect(text).not.toContain(gone);
   });
 
-  test('heads the grid with every release', async ({ page }) => {
-    await expect(page.locator('#roadmap .after > h3')).toHaveText('Every release on the way to 1.0');
-  });
+  for (const [id, milestones] of [['feature-complete', feature], ['stable', web]] as const) {
+    test(`shows milestone links, notes and counts in ${id}`, async ({ page }) => {
+      const cards = page.locator(`#roadmap #${id} [data-milestone]`);
+      await expect(cards).toHaveCount(milestones.length);
+      for (const [i, m] of milestones.entries()) {
+        const el = cards.nth(i);
+        await expect(el).toHaveAttribute('data-code', `M${codeOf(m)}`);
+        await expect(el.locator('h4 a')).toHaveText(nameOf(m));
+        await expect(el.locator('h4 a')).toHaveAttribute('href', m.url);
+        await expect(el.locator('.state')).toHaveText(`M${codeOf(m)} · ${stateOf(m)}`);
+        await expect(el.locator('p')).not.toBeEmpty();
+        const count = stateOf(m) === 'Planned' ? plural(total(m)) : `${m.closed} of ${plural(total(m))}`;
+        await expect(el.locator('.cnt')).toHaveText(count);
+        await expect(el.getByRole('img')).toHaveCount(stateOf(m) === 'In progress' ? 1 : 0);
+      }
+    });
+  }
 
-  test('lists M5 to M10 after 0.1, each tagged with its release', async ({ page }) => {
-    const cards = page.locator('#roadmap .after [data-milestone]');
-    await expect(cards).toHaveCount(after.length);
-    expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')))).toEqual(
-      after.map((m) => `M${codeOf(m)}`),
-    );
-    const tags = after.map((m) => `${releaseOfCode(codeOf(m))} release`);
-    await expect(cards.locator('.tag')).toHaveText(tags);
-    for (const m of after) {
-      const el = page.locator(`#roadmap .after [data-milestone="${m.number}"]`);
-      await expect(el.locator('h4 a')).toHaveText(nameOf(m));
-      await expect(el.locator('h4 a')).toHaveAttribute('href', m.url);
-      await expect(el.locator('.state')).toHaveText(`M${codeOf(m)} · ${cardStateOf(m)}`);
-      // A planned card shows its issue count alone; only a card in progress draws a bar.
-      const count =
-        stateOf(m) === 'Planned' ? plural(total(m)) : `${m.closed} of ${plural(total(m))}`;
-      await expect(el.locator('.cnt')).toHaveText(count);
-      await expect(el.getByRole('img')).toHaveCount(stateOf(m) === 'In progress' ? 1 : 0);
-    }
+  test('keeps the lone Web card one column wide at 1440px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const width = (selector: string) => page.locator(selector).first()
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(await width('#stable .card')).toBeLessThanOrEqual(await width('#feature-complete .card') + 1);
   });
 
   test('shows no date', async ({ page }) => {
@@ -135,18 +117,18 @@ test.describe('roadmap', () => {
     await expect(links.nth(1)).toHaveAttribute('href', /good%20first%20issue|good-first-issue/);
   });
 
-  for (const [width, trackCols, afterCols] of [
+  for (const [width, trackCols, gridCols] of [
     [1440, track.length, 3],
     [1024, track.length, 3],
     [1023, 1, 3],
     [768, 1, 2],
     [375, 1, 1],
   ] as const) {
-    test(`lays out ${trackCols} track and ${afterCols} card columns at ${width}px`, async ({ page }) => {
+    test(`lays out ${trackCols} track and ${gridCols} card columns at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.locator('#roadmap').scrollIntoViewIfNeeded();
       expect(await columns(page, '#roadmap .track [data-code]')).toBe(trackCols);
-      expect(await columns(page, '#roadmap .after [data-code]')).toBe(afterCols);
+      expect(await columns(page, '#roadmap #feature-complete [data-code]')).toBe(gridCols);
       await expectNoHorizontalScroll(page);
       const clipped = await page
         .locator('#roadmap h4')
@@ -163,15 +145,12 @@ test.describe('roadmap', () => {
     expect(low).toEqual([]);
   });
 
-  // No card is released in the snapshot, so one is marked released in place; the
-  // released look hangs on data-status. The text is checked against the lightest ice
-  // facet (the overlay's brightest fill with a sheen streak over it).
-  test('keeps a released card at 4.5:1 against its lightest ice', async ({ page }) => {
-    const card = page.locator('#roadmap .after [data-code]').first();
+  test('keeps a completed card at 4.5:1 against its lightest ice', async ({ page }) => {
+    const card = page.locator('#roadmap #feature-complete [data-code]').first();
     await card.evaluate((e) => e.setAttribute('data-status', 'done'));
     const ice: [number, number, number, number] = [0xdf, 0xf3, 0xf2, 0.12];
     const sheen: [number, number, number, number] = [255, 255, 255, 0.06];
-    const low = (await textSamples(page, '#roadmap .after [data-code]:first-child'))
+    const low = (await textSamples(page, '#roadmap #feature-complete [data-code]:first-child'))
       .map((s) => {
         const bg = over(sheen, over(ice, paintedBackground(s)));
         return { ...s, ratio: contrast(over(parseColor(s.color), bg), bg) };

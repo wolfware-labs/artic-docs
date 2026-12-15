@@ -2,34 +2,22 @@
 import Diamond from './Diamond.astro';
 import RoadmapCard from './RoadmapCard.astro';
 import {
-  STATUS_LABEL,
-  loadRoadmap,
-  progressCount,
-  releaseLabel,
-  roadmapView,
-  trackSpan,
-  type MilestoneStatus,
+  STATUS_LABEL, loadRoadmap, progress, progressCount, roadmapView, type MilestoneStatus,
 } from '../../lib/milestones';
 
-const { current, track, after, shipped, copy } = roadmapView(await loadRoadmap());
-const closedCopy = `${progressCount(current)} closed`;
-// One string, so no line break of the markup can drop the space before the label.
-const scope = `${current.release} is ${trackSpan(track)}, every issue labelled ${releaseLabel(current.release)}.`;
+const stages = roadmapView(await loadRoadmap());
+const featured = stages.find((stage) => stage.feature);
+const stageProgress = progress(featured?.items ?? []);
+const closedCopy = `${progressCount(stageProgress)} closed`;
 const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
-// A release with no words gets a plain big card with no visible title; its h3 is for
-// screen readers, so the track's h4s still sit under one.
-const title = copy?.title ?? `artic ${current.release}`;
 ---
 
 <section id="roadmap" class="roadmap" aria-labelledby="roadmap-title">
   <div class="container">
     <header class="head">
       <div class="intro">
-        <p class="eyebrow">Roadmap</p>
-        <h2 id="roadmap-title">The road to artic {current.release}.</h2>
-        <p class="one">
-          {copy && `${copy.lede} `}{scope} The bars move as issues close.
-        </p>
+        <h2 id="roadmap-title">From a desktop app to a stable API.</h2>
+        <p class="one">The bars show how many issues have closed in each milestone and across the MVP.</p>
       </div>
       <ul class="legend">
         {
@@ -43,74 +31,68 @@ const title = copy?.title ?? `artic ${current.release}`;
       </ul>
     </header>
 
-    <article class="release" aria-labelledby="release-title">
-      <div class="top">
-        <div class="what">
-          <p class="badge">
-            <span class="ver">{current.release}</span>
-            {copy && <span class="pill">{copy.pill}</span>}
-          </p>
-          <h3 id="release-title" class:list={[{ 'sr-only': !copy }]}>{title}</h3>
-          {copy && <p class="sub">{copy.subtitle}</p>}
-        </div>
-        <div class="progress">
-          <p class="figs">
-            <span class="pct">{current.percent}%</span>
-            <span class="closed">{closedCopy}</span>
-          </p>
-          <div class="bar big" role="img" aria-label={closedCopy}>
-            <i style={`--pct: ${current.percent}`}></i>
+    {featured?.feature && (
+      <article id={featured.id} class="mvp" aria-labelledby={`${featured.id}-title`}>
+        <div class="top">
+          <div class="what">
+            <h3 id={`${featured.id}-title`}>{featured.name}</h3>
+            <p class="goal">{featured.feature.goal}</p>
+            <p class="sub">{featured.feature.platforms}</p>
+          </div>
+          <div class="progress">
+            <p class="figs">
+              <span class="pct">{stageProgress.percent}%</span>
+              <span class="closed">{closedCopy}</span>
+            </p>
+            <div class="bar big" role="img" aria-label={closedCopy}>
+              <i style={`--pct: ${stageProgress.percent}`}></i>
+            </div>
           </div>
         </div>
-      </div>
 
-      {
-        copy && (
-          <ul class="highlights">
-            {copy.highlights.map((h) => (
-              <li>
-                <b>{h.title}</b>
-                <span>{h.text}</span>
+        <ul class="highlights">
+          {featured.feature.highlights.map((h) => (
+            <li><b>{h.title}</b><span>{h.text}</span></li>
+          ))}
+        </ul>
+
+        <ol class="track" style={`--count: ${featured.items.length}`}>
+          {
+            featured.items.map((m) => (
+              <li class="m" data-milestone={m.number} data-code={m.code} data-status={m.status}>
+                <div class="mark" aria-hidden="true">
+                  <Diamond state={m.status} size={32} />
+                  <span class="rail" />
+                </div>
+                <span class="state">
+                  {m.code} · {STATUS_LABEL[m.status]}
+                </span>
+                <h4>
+                  <a class="ms" href={m.url}>
+                    {m.name}
+                  </a>
+                </h4>
+                {m.note && <p>{m.note}</p>}
+                <div class="bar" role="img" aria-label={progressCount(m)}>
+                  <i style={`--pct: ${m.percent}`} />
+                </div>
+                <small class="cnt">{progressCount(m)}</small>
               </li>
-            ))}
-          </ul>
-        )
-      }
+            ))
+          }
+        </ol>
+      </article>
+    )}
 
-      <ol class="track" style={`--count: ${track.length}`}>
-        {
-          track.map((m) => (
-            <li class="m" data-milestone={m.number} data-code={m.code} data-status={m.status}>
-              <div class="mark" aria-hidden="true">
-                <Diamond state={m.status} size={32} />
-                <span class="rail" />
-              </div>
-              <span class="state">
-                {m.code} · {STATUS_LABEL[m.status]}
-              </span>
-              <h4>
-                <a class="ms" href={m.url}>
-                  {m.name}
-                </a>
-              </h4>
-              {m.note && <p>{m.note}</p>}
-              <div class="bar" role="img" aria-label={progressCount(m)}>
-                <i style={`--pct: ${m.percent}`} />
-              </div>
-              <small class="cnt">{progressCount(m)}</small>
-            </li>
-          ))
-        }
-      </ol>
-    </article>
-
-    <div class="after">
-      <h3>Every release on the way to 1.0</h3>
-      <ol class="cards">
-        {shipped.map((r) => <RoadmapCard data={{ 'data-release': r.release }} status="done" {...r} />)}
-        {after.map((m) => <RoadmapCard data={{ 'data-milestone': m.number }} {...m} />)}
-      </ol>
-    </div>
+    {stages.filter((stage) => stage !== featured).map((stage) => (
+      <section id={stage.id} class="stage" aria-labelledby={`${stage.id}-title`}>
+        <h3 id={`${stage.id}-title`}>{stage.name}</h3>
+        {stage.description && <p class="stage-note">{stage.description}</p>}
+        <ol class="cards">
+          {stage.items.map((item) => <RoadmapCard {...item} />)}
+        </ol>
+      </section>
+    ))}
 
     <div class="follow">
       <div class="newsletter"><slot name="newsletter" /></div>
@@ -125,7 +107,7 @@ const title = copy?.title ?? `artic ${current.release}`;
 
 <style is:global>
   .roadmap {
-    /* Colours the design uses that have no site token. */
+    /* Colors the design uses that have no site token. */
     --card-edge: #2b5a5c;
     --bar-bg: #24405a;
     --rail: #2a4560;
@@ -150,13 +132,6 @@ const title = copy?.title ?? `artic ${current.release}`;
   .roadmap .intro {
     flex: 1 1 32rem;
     min-width: 0;
-  }
-  .roadmap .eyebrow {
-    margin: 0 0 10px;
-    font: 600 0.8125rem var(--font-body);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--teal);
   }
   .roadmap h2 {
     margin: 0 0 14px;
@@ -185,8 +160,8 @@ const title = copy?.title ?? `artic ${current.release}`;
     gap: 8px;
   }
 
-  /* The current release. */
-  .roadmap .release {
+  /* The MVP track. */
+  .roadmap .mvp {
     display: flex;
     flex-direction: column;
     gap: 32px;
@@ -195,7 +170,7 @@ const title = copy?.title ?? `artic ${current.release}`;
     border-radius: 14px;
     background: var(--panel);
   }
-  .roadmap .release .top {
+  .roadmap .mvp .top {
     display: flex;
     flex-wrap: wrap;
     gap: 24px 48px;
@@ -205,25 +180,12 @@ const title = copy?.title ?? `artic ${current.release}`;
     flex: 1 1 27.5rem;
     min-width: 0;
   }
-  .roadmap .badge {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 14px;
-    margin: 0 0 8px;
-  }
-  .roadmap .ver {
+  .roadmap .mvp h3 {
+    margin: 0 0 12px;
     font: 700 4rem / 1 var(--font-display);
     color: var(--teal);
   }
-  .roadmap .pill {
-    padding: 4px 10px;
-    border: 1px solid var(--card-edge);
-    border-radius: 999px;
-    font: 600 0.9375rem var(--font-body);
-    color: var(--teal);
-  }
-  .roadmap .release h3 {
+  .roadmap .goal {
     margin: 0 0 10px;
     font: 600 1.625rem / 1.2 var(--font-body);
   }
@@ -405,19 +367,23 @@ const title = copy?.title ?? `artic ${current.release}`;
     }
   }
 
-  /* After the current release. */
-  .roadmap .after {
+  /* Milestone grids. */
+  .roadmap .stage {
     display: flex;
     flex-direction: column;
     gap: 24px;
   }
-  .roadmap .after > h3 {
+  .roadmap .stage > h3 {
     margin: 0;
     font: 700 2.125rem / 1.05 var(--font-display);
   }
+  .roadmap .stage-note {
+    margin: 0;
+    color: var(--mute);
+  }
   .roadmap .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(18.75rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(18.75rem, 100%), 1fr));
     gap: 16px;
     margin: 0;
     padding: 0;
@@ -434,7 +400,7 @@ const title = copy?.title ?? `artic ${current.release}`;
     border: 1px solid var(--edge);
     border-radius: 12px;
   }
-  /* Content sits above the ice overlay of a released card. */
+  /* Content sits above the ice overlay of a completed card. */
   .roadmap .card > :not(svg) {
     position: relative;
   }
@@ -449,21 +415,6 @@ const title = copy?.title ?? `artic ${current.release}`;
   .roadmap .card[data-status='in-progress'] .state {
     color: var(--line);
   }
-  .roadmap .tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: auto;
-    padding: 4px 10px;
-    border: 1px solid var(--rail);
-    border-radius: 999px;
-    font: 700 1.125rem / 1 var(--font-display);
-    color: var(--line);
-  }
-  .roadmap .tag span {
-    font: 500 0.8125rem / 1 var(--font-body);
-    color: var(--mute);
-  }
   .roadmap .card h4 {
     font-size: 1.0625rem;
   }
@@ -475,9 +426,6 @@ const title = copy?.title ?? `artic ${current.release}`;
     border-color: var(--card-edge);
     background: var(--panel);
   }
-  .roadmap .card[data-status='in-progress'] .tag {
-    border-color: var(--card-edge);
-  }
   .roadmap .card[data-status='done'] {
     border-color: var(--ice-edge);
     background: var(--ice-panel);
@@ -488,19 +436,15 @@ const title = copy?.title ?? `artic ${current.release}`;
   .roadmap .card[data-status='done'] .state {
     color: var(--ice);
   }
-  .roadmap .card[data-status='done'] .tag {
-    border-color: var(--ice-edge);
-  }
   .roadmap .card[data-status='done'] p {
     color: var(--ice-text);
   }
-  .roadmap .card[data-status='done'] .cnt,
-  .roadmap .card[data-status='done'] .tag span {
+  .roadmap .card[data-status='done'] .cnt {
     color: var(--ice-mute);
   }
 
   @media (width < 600px) {
-    .roadmap .release {
+    .roadmap .mvp {
       padding: 24px 20px;
     }
   }

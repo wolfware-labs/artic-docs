@@ -50,7 +50,7 @@ repo.
 | --- | --- |
 | `ARTIC_REPO_DIR` | Local checkout of wolfware-labs/artic to sync contributor docs from, instead of cloning. |
 | `ROADMAP_OFFLINE` | When set, the roadmap uses `src/data/roadmap.snapshot.json` instead of the GitHub API. |
-| `GITHUB_TOKEN` | Optional token for the roadmap's GitHub requests (milestones and issue search), to avoid the unauthenticated rate limit. |
+| `GITHUB_TOKEN` | Optional token for the roadmap’s GitHub milestones request, to avoid the unauthenticated rate limit. |
 | `PUBLIC_DOCSEARCH_APP_ID`, `PUBLIC_DOCSEARCH_API_KEY`, `PUBLIC_DOCSEARCH_INDEX` | Algolia DocSearch. All three must be set to turn it on; otherwise the docs use Starlight's built-in search. |
 | `PUBLIC_MAILERLITE_ACTION` | MailerLite form endpoint. The newsletter signup only renders when this is set. |
 | `ARTIC_OUT_DIR` | Build output directory. Defaults to `dist`. |
@@ -97,37 +97,18 @@ There is no `latest` tag.
 
 ### Refreshing the roadmap
 
-The roadmap counts come from GitHub when the site builds: the milestones API, and the
-issue search for the open and closed issues of the current release's label
-(`release:0.1` until every 0.1 issue is closed, then `release:0.2`, and so on). Once a
-release of several milestones has shipped, the build also reads its label's closed
-count, which its card in the grid shows. The framework repo's `roadmap-refresh.yml`
-sends `roadmap-changed` when an issue's milestone or `release:*` label changes, or a
-milestone itself changes. `deploy.yml` then runs as it does at night:
-no release, and the image gets only its run-number tag. Each dispatch uses up a run
-number. Every run shares the `deploy` concurrency group, which keeps a burst of them
-to one running build and one queued. GitHub replaces the queued run with any newer
-one, so a dispatch that arrives while a push run waits cancels it: the site still
-gets main, but the release and the `site-<version>` tag wait for the next push.
+The roadmap groups GitHub milestones into MVP, Feature complete, and 1.0. The site fetches the milestones once per build. The MVP progress bar counts closed issues across its milestones against their combined total. Each milestone links to its issues on GitHub. Stage membership follows the M-code in the milestone title. Notes follow the GitHub milestone number.
 
-`src/data/roadmap.snapshot.json` is the fallback the build uses offline or when GitHub
-fails. Refresh it after the tracker changes: write the milestones, the current
-release's counts and the label counts of each shipped release of several milestones
-into it as `{ "milestones": [...], "current": { "release", "open", "closed" },
-"released": [{ "release", "open": 0, "closed" }] }`. While 0.1 is current, `released`
-is `[]`; the same closed search gives the counts once it has shipped.
+When a milestone or its issue counts change, the framework can send `roadmap-changed` to rebuild the site. The dispatch uses the nightly build path and publishes an image with the run-number tag. Every run shares the `deploy` concurrency group. A newer dispatch can replace a queued push run, in which case the next push publishes the next site version.
+
+The site reads `src/data/roadmap.snapshot.json` when building offline, when GitHub is unavailable, or when the live tracker has no milestone in the featured MVP stage. To refresh it, run this from the docs repository and save the output to that file:
 
 ```sh
 gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \
-  --jq '[.[] | {number, title, url: .html_url, open: .open_issues, closed: .closed_issues}] | sort_by(.number)'
-gh api -X GET search/issues -f q='repo:wolfware-labs/artic is:issue is:open label:"release:0.1"' \
-  -f per_page=1 --jq .total_count
-gh api -X GET search/issues -f q='repo:wolfware-labs/artic is:issue is:closed label:"release:0.1"' \
-  -f per_page=1 --jq .total_count
+  --jq '{milestones: ([.[] | {number, title, url: .html_url, open: .open_issues, closed: .closed_issues}] | sort_by(.number))}'
 ```
 
-The unit tests check the file: every milestone from M0 to M10 once, each with at least
-one issue and a note, and counts that match the current release's milestones.
+The unit tests check that every configured milestone appears once and has a note and at least one issue.
 
 ### Archiving from a framework release
 
