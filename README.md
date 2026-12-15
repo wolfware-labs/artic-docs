@@ -150,10 +150,11 @@ request that closed it, and asks for a docs change or a close with the reason. A
 issue is never filed twice for one number, closed ones included. The rule is in
 `scripts/lib/docs-issue.mjs`:
 
-- An issue closed as completed files one, unless it is `type:bug`, `type:infra` or
-  `type:test`.
-- `docs-workaround` files one for a bug or a not-planned close too. `type:infra` and
-  `type:test` never file, and neither does a duplicate.
+- An issue closed as completed files a docs issue by default. Bugs (`kind/bug` or
+  `type:bug`) need `docs-workaround`. That label also requests a docs issue for a
+  not-planned close.
+- Issues labeled `kind/infra`, `kind/test`, `kind/tracking`, `type:infra`, or
+  `type:test` always skip filing, even with `docs-workaround`. Duplicates also skip.
 - An issue its author closed themselves files nothing unless the author is on the
   team, or the issue has `docs-workaround`. GitHub reports the author as a team member
   only when their `wolfware-labs` membership is public, so team members should keep

@@ -9,8 +9,11 @@ export const DOCS_WORKAROUND = 'docs-workaround';
 /** The label every docs issue carries; the dedup listing reads issues by it. */
 export const DOCS_LABEL = 'docs-sync';
 
-/** The types of issue that never change what users read, `docs-workaround` or not. */
-export const NO_DOCS_TYPES = ['type:infra', 'type:test'];
+/**
+ * The types of issue that never change what users read, `docs-workaround` or not.
+ * The `type:` names stay until artic renames its labels to `kind/`.
+ */
+export const NO_DOCS_TYPES = ['type:infra', 'type:test', 'kind/infra', 'kind/test', 'kind/tracking'];
 
 /** Who counts as the team when the author of an issue closes it themselves. artic copies it: see `docsDecision`. */
 const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR'];
@@ -67,7 +70,7 @@ export function docsDecision(issue) {
   if (author && issue.closed_by?.login === author && !TEAM.includes(issue.author_association)) {
     return skip('the issue was closed by its author, who is not on the team');
   }
-  if (labels.includes('type:bug')) return skip(`a bug needs the ${DOCS_WORKAROUND} label to file`);
+  if (labels.includes('type:bug') || labels.includes('kind/bug')) return skip(`a bug needs the ${DOCS_WORKAROUND} label to file`);
   return { file: true };
 }
 
