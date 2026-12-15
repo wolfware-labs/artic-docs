@@ -77,11 +77,5 @@
       "open": 16,
       "closed": 0
     }
-  ],
-  "current": {
-    "release": "0.1",
-    "open": 62,
-    "closed": 66
-  },
-  "released": []
+  ]
 }
