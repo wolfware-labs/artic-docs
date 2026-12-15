@@ -61,7 +61,7 @@ test.describe('getting started', () => {
 
   test('notes the CLI is pre-release and links Windows to rustup', async ({ page }) => {
     const gs = page.locator('#get-started');
-    await expect(gs).toContainText('The CLI commands shown above are planned.');
+    await expect(gs.locator('.pre')).toHaveText('Pre-release. The CLI commands shown above are planned.');
     await expect(gs.getByRole('link', { name: 'Windows' })).toHaveAttribute(
       'href',
       'https://rustup.rs',

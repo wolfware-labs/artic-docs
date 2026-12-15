@@ -23,6 +23,7 @@ export const STATUS_LABEL: Record<MilestoneStatus, string> = {
 const REPO = 'wolfware-labs/artic';
 const SNAPSHOT_FILE = 'src/data/roadmap.snapshot.json';
 const ENDPOINT = `https://api.github.com/repos/${REPO}/milestones?state=all&per_page=100`;
+
 export function milestoneStatus(m: Milestone): MilestoneStatus {
   if (m.closed > 0 && m.open === 0) return 'done';
   if (m.closed > 0) return 'in-progress';
@@ -79,6 +80,7 @@ function isMilestone(m: unknown): m is Milestone {
   );
 }
 
+/** Validate offline milestone data and identify a malformed field in the build error. */
 export function parseSnapshot(raw: unknown): Roadmap {
   const fail = (field: string): never => {
     throw new Error(`${SNAPSHOT_FILE}: ${field} is missing or malformed. See "Refreshing the roadmap" in the README.`);
@@ -99,6 +101,7 @@ type Options = {
   token?: string | undefined;
 };
 
+/** Fetch and validate the tracker milestones in GitHub number order. */
 export async function fetchRoadmap({
   fetch = globalThis.fetch,
   token = process.env.GITHUB_TOKEN,
@@ -133,7 +136,14 @@ export async function fetchRoadmap({
 export async function loadRoadmap(options: Options = {}): Promise<Roadmap> {
   if (process.env.ROADMAP_OFFLINE) return fallback;
   try {
-    return await fetchRoadmap(options);
+    const live = await fetchRoadmap(options);
+    const mvp = stages.find((stage) => stage.feature);
+    const hasMvp = live.milestones.some(({ title }) => {
+      const { n } = parseTitle(title);
+      return n !== undefined && mvp?.codes.includes(n);
+    });
+    if (!hasMvp) throw new Error('the live tracker contains no MVP milestone');
+    return live;
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     console.warn(`roadmap: using the committed snapshot (${reason})`);
@@ -141,6 +151,7 @@ export async function loadRoadmap(options: Options = {}): Promise<Roadmap> {
   }
 }
 
+/** Sum milestone issue counts and round the combined completion percentage down. */
 export function progress(milestones: ReadonlyArray<Pick<Milestone, 'open' | 'closed'>>) {
   let closed = 0;
   let total = 0;
@@ -161,8 +172,10 @@ export type RoadmapItem = Milestone & {
   note: string;
 };
 
+/** A configured stage paired with its matching tracker milestones in display order. */
 type RoadmapStage = Stage & { items: RoadmapItem[] };
 
+/** Group milestones by numeric M-code, warn about missing assignments, and omit empty stages. */
 export function roadmapView({ milestones }: Roadmap): RoadmapStage[] {
   const assigned = new Set(stages.flatMap((stage) => stage.codes));
   const byCode = new Map<number, RoadmapItem[]>();

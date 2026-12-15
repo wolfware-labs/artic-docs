@@ -1,15 +1,14 @@
 ---
 import Diamond from './Diamond.astro';
 import RoadmapCard from './RoadmapCard.astro';
-import { mvpHighlights, mvpPlatforms } from '../../data/stages';
 import {
   STATUS_LABEL, loadRoadmap, progress, progressCount, roadmapView, type MilestoneStatus,
 } from '../../lib/milestones';
 
 const stages = roadmapView(await loadRoadmap());
-const mvp = stages.find((stage) => stage.id === 'mvp');
-const mvpProgress = progress(mvp?.items ?? []);
-const closedCopy = `${progressCount(mvpProgress)} closed`;
+const featured = stages.find((stage) => stage.feature);
+const stageProgress = progress(featured?.items ?? []);
+const closedCopy = `${progressCount(stageProgress)} closed`;
 const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
 ---
 
@@ -17,8 +16,8 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
   <div class="container">
     <header class="head">
       <div class="intro">
-        <h2 id="roadmap-title">Roadmap</h2>
-        <p class="one">Follow the milestones from a styled desktop app to a stable API. The bars show how many issues have closed.</p>
+        <h2 id="roadmap-title">From a desktop app to a stable API.</h2>
+        <p class="one">The bars show how many issues have closed in each milestone and across the MVP.</p>
       </div>
       <ul class="legend">
         {
@@ -32,34 +31,34 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
       </ul>
     </header>
 
-    {mvp && (
-      <article id={mvp.id} class="mvp" aria-labelledby="mvp-title">
+    {featured?.feature && (
+      <article id={featured.id} class="mvp" aria-labelledby={`${featured.id}-title`}>
         <div class="top">
           <div class="what">
-            <h3 id="mvp-title">{mvp.name}</h3>
-            <p class="goal">{mvp.description}</p>
-            <p class="sub">{mvpPlatforms}</p>
+            <h3 id={`${featured.id}-title`}>{featured.name}</h3>
+            <p class="goal">{featured.feature.goal}</p>
+            <p class="sub">{featured.feature.platforms}</p>
           </div>
           <div class="progress">
             <p class="figs">
-              <span class="pct">{mvpProgress.percent}%</span>
+              <span class="pct">{stageProgress.percent}%</span>
               <span class="closed">{closedCopy}</span>
             </p>
             <div class="bar big" role="img" aria-label={closedCopy}>
-              <i style={`--pct: ${mvpProgress.percent}`}></i>
+              <i style={`--pct: ${stageProgress.percent}`}></i>
             </div>
           </div>
         </div>
 
         <ul class="highlights">
-          {mvpHighlights.map((h) => (
+          {featured.feature.highlights.map((h) => (
             <li><b>{h.title}</b><span>{h.text}</span></li>
           ))}
         </ul>
 
-        <ol class="track" style={`--count: ${mvp.items.length}`}>
+        <ol class="track" style={`--count: ${featured.items.length}`}>
           {
-            mvp.items.map((m) => (
+            featured.items.map((m) => (
               <li class="m" data-milestone={m.number} data-code={m.code} data-status={m.status}>
                 <div class="mark" aria-hidden="true">
                   <Diamond state={m.status} size={32} />
@@ -85,8 +84,8 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
       </article>
     )}
 
-    {stages.filter((stage) => stage.id !== 'mvp').map((stage) => (
-      <section id={stage.id} class="after" aria-labelledby={`${stage.id}-title`}>
+    {stages.filter((stage) => stage !== featured).map((stage) => (
+      <section id={stage.id} class="stage" aria-labelledby={`${stage.id}-title`}>
         <h3 id={`${stage.id}-title`}>{stage.name}</h3>
         {stage.description && <p class="stage-note">{stage.description}</p>}
         <ol class="cards">
@@ -369,12 +368,12 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
   }
 
   /* Milestone grids. */
-  .roadmap .after {
+  .roadmap .stage {
     display: flex;
     flex-direction: column;
     gap: 24px;
   }
-  .roadmap .after > h3 {
+  .roadmap .stage > h3 {
     margin: 0;
     font: 700 2.125rem / 1.05 var(--font-display);
   }
@@ -384,7 +383,7 @@ const legend = Object.entries(STATUS_LABEL) as [MilestoneStatus, string][];
   }
   .roadmap .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(18.75rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(18.75rem, 100%), 1fr));
     gap: 16px;
     margin: 0;
     padding: 0;

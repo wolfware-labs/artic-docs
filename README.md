@@ -104,7 +104,7 @@ When a milestone or its issue counts change, the framework can send `roadmap-cha
 For an offline build, or if GitHub is unavailable, the site reads `src/data/roadmap.snapshot.json`. To refresh it, run this from the docs repository and save the output to that file:
 
 ```sh
-gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \\
+gh api 'repos/wolfware-labs/artic/milestones?state=all&per_page=100' \
   --jq '{milestones: ([.[] | {number, title, url: .html_url, open: .open_issues, closed: .closed_issues}] | sort_by(.number))}'
 ```
 

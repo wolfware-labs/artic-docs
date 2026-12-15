@@ -112,6 +112,12 @@ describe('loadRoadmap', () => {
     expect(console.warn).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['Backlog', 'M8 Web'])('falls back when the live tracker has only %s and no MVP', async (title) => {
+    const fetch = router({ body: [{ ...milestoneBody[0], title }] });
+    expect(await loadRoadmap({ fetch })).toEqual(snapshot);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/using the committed snapshot.*MVP/));
+  });
+
   it('reads the snapshot without a request in offline mode', async () => {
     vi.stubEnv('ROADMAP_OFFLINE', '1');
     const fetch = router();

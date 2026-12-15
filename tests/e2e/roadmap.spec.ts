@@ -59,6 +59,8 @@ test.describe('roadmap', () => {
     const closed = track.reduce((sum, m) => sum + m.closed, 0);
     const card = page.locator('#roadmap #mvp');
     await expect(card.locator('h3')).toHaveText('MVP');
+    await expect(card.locator('.goal')).toHaveText('Build and style a real desktop app in XAML and Rust.');
+    await expect(card.locator('.sub')).toHaveText('Windows, macOS and Linux.');
     await expect(card.locator('.pct')).toHaveText(`${Math.floor(100 * closed / count)}%`);
     await expect(card.getByRole('img', { name: `${closed} of ${count} issues closed`, exact: true })).toBeVisible();
     await expect(card.locator('.highlights li b')).toHaveText([
@@ -68,7 +70,7 @@ test.describe('roadmap', () => {
 
   test('shows the three stages and the API freeze', async ({ page }) => {
     const roadmap = page.locator('#roadmap');
-    await expect(roadmap.locator('h2')).toHaveText('Roadmap');
+    await expect(roadmap.locator('h2')).toHaveText('From a desktop app to a stable API.');
     await expect(roadmap.locator('h3')).toHaveText(['MVP', 'Feature complete', '1.0']);
     await expect(roadmap.locator('#stable')).toContainText('The freeze has no tracking milestone yet.');
     const text = await roadmap.innerText();
@@ -94,6 +96,13 @@ test.describe('roadmap', () => {
     });
   }
 
+  test('keeps the lone Web card one column wide at 1440px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const width = (selector: string) => page.locator(selector).first()
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(await width('#stable .card')).toBeLessThanOrEqual(await width('#feature-complete .card') + 1);
+  });
+
   test('shows no date', async ({ page }) => {
     const text = await page.locator('#roadmap').innerText();
     expect(text).not.toMatch(/\b20\d\d\b/);
@@ -108,18 +117,18 @@ test.describe('roadmap', () => {
     await expect(links.nth(1)).toHaveAttribute('href', /good%20first%20issue|good-first-issue/);
   });
 
-  for (const [width, trackCols, afterCols] of [
+  for (const [width, trackCols, gridCols] of [
     [1440, track.length, 3],
     [1024, track.length, 3],
     [1023, 1, 3],
     [768, 1, 2],
     [375, 1, 1],
   ] as const) {
-    test(`lays out ${trackCols} track and ${afterCols} card columns at ${width}px`, async ({ page }) => {
+    test(`lays out ${trackCols} track and ${gridCols} card columns at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.locator('#roadmap').scrollIntoViewIfNeeded();
       expect(await columns(page, '#roadmap .track [data-code]')).toBe(trackCols);
-      expect(await columns(page, '#roadmap #feature-complete [data-code]')).toBe(afterCols);
+      expect(await columns(page, '#roadmap #feature-complete [data-code]')).toBe(gridCols);
       await expectNoHorizontalScroll(page);
       const clipped = await page
         .locator('#roadmap h4')
