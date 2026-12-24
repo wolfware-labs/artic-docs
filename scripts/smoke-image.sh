@@ -23,7 +23,8 @@ fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 
 cid="$(docker run -d -p 127.0.0.1::8080 "$image")" || fail "container starts"
-port="$(docker port "$cid" 8080/tcp | sed -n 1p | sed 's/.*://')"
+port="$(docker port "$cid" 8080/tcp | sed -n 1p | sed 's/.*://')" || true
+[ -n "$port" ] || fail "container publishes port 8080"
 base="http://127.0.0.1:$port"
 
 ready=""
