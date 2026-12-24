@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Runs the built site image and checks routing, headers and the runtime user.
 # Usage: scripts/smoke-image.sh <image-ref>
-set -euo pipefail
+set -Eeuo pipefail
+trap 'code=$?; [ "$BASH_SUBSHELL" -gt 0 ] || echo "FAIL: line $LINENO ended with status $code" >&2' ERR
 
 image="${1:?usage: smoke-image.sh <image-ref>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# First matches are taken with `sed -n 1p`, which reads to the end. `head -1` closes the pipe at once, and pipefail
-# then fails the script with the writer's broken pipe (141).
+# First matches are taken with `sed -n 1p`, which reads to the end, so the writer never meets a closed pipe.
+# pipefail would report that broken pipe (141), and `|| true` would hide it.
 marker="$(grep -o '<title>[^<]*' "$root/dist/404.html" | sed -n 1p | sed 's/^<title>//')" || true
 [ -n "$marker" ] || { echo "FAIL: no <title> in dist/404.html"; exit 1; }
 

@@ -69,6 +69,7 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
   it('passes a container that serves every page and card', () => {
     const result = smoke();
     expect(result.stdout).not.toContain('FAIL');
+    expect(result.stderr).not.toContain('FAIL');
     expect(result.status).toBe(0);
   });
 
@@ -120,5 +121,23 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
     const result = smoke({ LINKS: '0' });
     expect(result.stdout).toContain('FAIL: / references a /_astro css file');
     expect(result.status).toBe(1);
+  });
+
+  // A failure that no check handles still ends with one FAIL line.
+  function expectUnhandled(result: ReturnType<typeof smoke>, code: number) {
+    const lines = `${result.stdout}${result.stderr}`.split('\n').filter((line) => line.startsWith('FAIL'));
+    expect(lines).toEqual([expect.stringMatching(new RegExp(`^FAIL: line \\d+ ended with status ${code}$`))]);
+    expect(result.status).toBe(code);
+  }
+
+  it('prints one FAIL line when curl fails on a page after the container is ready', () => {
+    const ready = "if (!args.includes('-D')) process.exit(0);";
+    stub('curl', CURL.replace(ready, `${ready}\nprocess.exit(52);`));
+    expectUnhandled(smoke(), 52);
+  });
+
+  it('prints one FAIL line when docker exec fails', () => {
+    stub('docker', DOCKER.replace('exec) echo 101', 'exec) exit 126'));
+    expectUnhandled(smoke(), 126);
   });
 });
