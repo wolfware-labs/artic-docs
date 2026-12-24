@@ -8,7 +8,7 @@ image="${1:?usage: smoke-image.sh <image-ref>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # First matches are taken with `sed -n 1p`, which reads to the end, so the writer never meets a closed pipe.
-# pipefail would report that broken pipe (141), and `|| true` would hide it.
+# pipefail would report that broken pipe (141), and the `||` after an assignment would hide it or blame another cause.
 marker="$(grep -o '<title>[^<]*' "$root/dist/404.html" | sed -n 1p | sed 's/^<title>//')" || true
 [ -n "$marker" ] || { echo "FAIL: no <title> in dist/404.html"; exit 1; }
 
@@ -24,7 +24,7 @@ fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 
 cid="$(docker run -d -p 127.0.0.1::8080 "$image")" || fail "container starts"
-port="$(docker port "$cid" 8080/tcp | sed -n 1p | sed 's/.*://')" || true
+port="$(docker port "$cid" 8080/tcp | sed -n 1p | sed 's/.*://')" || fail "container publishes port 8080"
 [ -n "$port" ] || fail "container publishes port 8080"
 base="http://127.0.0.1:$port"
 

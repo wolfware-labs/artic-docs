@@ -39,7 +39,7 @@ if (args.includes('-w')) process.stdout.write(String(status));
 const DOCKER = '#!/bin/sh\ncase "$1" in run) echo cid ;; port) echo 0.0.0.0:49152 ;; exec) echo 101 ;; esac\n';
 
 // Enough input to fill a pipe several times over. The tests pin which value is taken, not how the pipe ends,
-// since `|| true` hides a broken pipe.
+// since `|| true` hides a broken pipe. The published port is the exception: its line ends in `|| fail`.
 const MANY = 20_000;
 
 const tempDir = tempDirs();
@@ -140,5 +140,13 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
   it('prints one FAIL line when docker exec fails', () => {
     stub('docker', DOCKER.replace('exec) echo 101', 'exec) exit 126'));
     expectUnhandled(smoke(), 126);
+  });
+
+  it('fails when docker port prints a port and then fails', () => {
+    stub('docker', DOCKER.replace('port) echo 0.0.0.0:49152', 'port) echo 0.0.0.0:49152; exit 1'));
+    const result = smoke();
+    const lines = `${result.stdout}${result.stderr}`.split('\n').filter((line) => line.startsWith('FAIL'));
+    expect(lines).toEqual(['FAIL: container publishes port 8080']);
+    expect(result.status).toBe(1);
   });
 });
