@@ -60,9 +60,9 @@ beforeEach(() => {
   stub('docker', DOCKER);
 });
 
-function smoke(extra: NodeJS.ProcessEnv = {}) {
+function smoke(extra: NodeJS.ProcessEnv = {}, args = ['site:ci']) {
   const env = { PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, ...extra };
-  return spawnSync('bash', [join(dir, 'scripts', 'smoke-image.sh'), 'site:ci'], { env, encoding: 'utf8' });
+  return spawnSync('bash', [join(dir, 'scripts', 'smoke-image.sh'), ...args], { env, encoding: 'utf8' });
 }
 
 // Each check starts several processes, which can outlast the default limit on a busy machine.
@@ -147,6 +147,13 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
     const result = smoke();
     const lines = `${result.stdout}${result.stderr}`.split('\n').filter((line) => line.startsWith('FAIL'));
     expect(lines).toEqual(['FAIL: container publishes port 8080']);
+    expect(result.status).toBe(1);
+  });
+
+  it('prints the usage error when no image is given', () => {
+    const result = smoke({}, []);
+    expect(result.stderr).toContain('usage: smoke-image.sh <image-ref>');
+    expect(result.stderr).not.toContain('FAIL: line');
     expect(result.status).toBe(1);
   });
 });
