@@ -8,11 +8,12 @@ import { tempDirs } from '../temp-dirs';
 const script = fileURLToPath(new URL('../../scripts/smoke-image.sh', import.meta.url));
 
 // Stands in for a container that serves the whole site. LINKS is how many style sheets each page has, SERVER the
-// Server header and SERVERS how often it is sent.
+// Server header and SERVERS how often it is sent. Only the port the docker stub publishes first answers.
 const CURL = `#!/usr/bin/env node
 const { writeFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 const after = (flag) => args[args.indexOf(flag) + 1];
+if (new URL(args.at(-1)).port !== '49152') process.exit(1);
 if (!args.includes('-D')) process.exit(0);
 const path = new URL(args.at(-1)).pathname;
 const status = path === '/no-such-page/' ? 404 : path === '/docs' ? 301 : 200;
@@ -83,7 +84,7 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
   });
 
   it('takes the first of many published ports', () => {
-    writeFileSync(join(dir, 'ports'), '0.0.0.0:49152\n'.repeat(MANY));
+    writeFileSync(join(dir, 'ports'), '0.0.0.0:49152\n' + '0.0.0.0:49153\n'.repeat(MANY));
     stub('docker', DOCKER.replace('echo 0.0.0.0:49152', `cat "${join(dir, 'ports')}"`));
     expect(smoke().status).toBe(0);
   });
@@ -96,5 +97,18 @@ describe('smoke-image.sh', { timeout: 60_000 }, () => {
 
   it('passes a container that sends no Server header', () => {
     expect(smoke({ SERVERS: '0' }).status).toBe(0);
+  });
+
+  it('says so when the 404 page has no title', () => {
+    writeFileSync(join(dir, 'dist', '404.html'), '<p>Not found</p>');
+    const result = smoke();
+    expect(result.stdout).toContain('FAIL: no <title> in dist/404.html');
+    expect(result.status).toBe(1);
+  });
+
+  it('says so when the landing page links no style sheet', () => {
+    const result = smoke({ LINKS: '0' });
+    expect(result.stdout).toContain('FAIL: / references a /_astro css file');
+    expect(result.status).toBe(1);
   });
 });

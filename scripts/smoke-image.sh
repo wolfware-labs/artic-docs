@@ -8,7 +8,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # First matches are taken with `sed -n 1p`, which reads to the end. `head -1` closes the pipe at once, and pipefail
 # then fails the script with the writer's broken pipe (141).
-marker="$(grep -o '<title>[^<]*' "$root/dist/404.html" | sed -n 1p | sed 's/^<title>//')"
+marker="$(grep -o '<title>[^<]*' "$root/dist/404.html" | sed -n 1p | sed 's/^<title>//')" || true
 [ -n "$marker" ] || { echo "FAIL: no <title> in dist/404.html"; exit 1; }
 
 cid=""
@@ -96,7 +96,7 @@ get /no-such-page/
 grep -qF "$marker" "$tmp/b" || fail "404 body contains '$marker'"
 ok "/no-such-page/ returns the 404 page"
 
-css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | sed -n 1p)"
+css="$(grep -o '/_astro/[^"]*\.css' "$tmp/index.html" | sed -n 1p)" || true
 [ -n "$css" ] || fail "/ references a /_astro css file"
 get "$css"
 [ "$status" = 200 ] || fail "$css returns 200 (got $status)"
