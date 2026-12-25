@@ -139,6 +139,13 @@ describe('archiveEntryProblems', () => {
       ]);
     });
 
+    test('rejects an unknown image whose entry has no blob', () => {
+      const entry = add('src/assets/examples/0.1/evil.png');
+      expect(archiveEntryProblems([add('src/content/docs/0.1/a.md'), version, entry], '0.1', current)).toEqual([
+        'not a copy of a current image: src/assets/examples/0.1/evil.png',
+      ]);
+    });
+
     test.each([
       ['another version', 'src/assets/examples/0.2/hello.png'],
       ['a version with the slug as prefix', 'src/assets/examples/0.10/hello.png'],

@@ -28,6 +28,7 @@ describe('apply-archive', () => {
     'README.md': 'readme\n',
     'src/content/docs/docs/a.md': 'current\n',
     'src/assets/examples/hello.png': 'image\0\n',
+    'src/assets/examples/sub/n.png': 'nested\0\n',
   };
 
   // The patch the snapshot job would upload: whatever `change` does, against `base`.
@@ -148,6 +149,15 @@ describe('apply-archive', () => {
         writeFileSync(join(d, 'src/assets/examples/0.1/new.png'), 'new\n');
       },
       'not a copy of a current image: src/assets/examples/0.1/new.png',
+    ],
+    [
+      'a copy of an image in a nested folder',
+      (d: string) => {
+        snapshot(d);
+        mkdirSync(join(d, 'src/assets/examples/0.1/sub'));
+        cpSync(join(d, 'src/assets/examples/sub/n.png'), join(d, 'src/assets/examples/0.1/sub/n.png'));
+      },
+      'not a copy of a current image: src/assets/examples/0.1/sub/n.png',
     ],
     [
       'no version file',
