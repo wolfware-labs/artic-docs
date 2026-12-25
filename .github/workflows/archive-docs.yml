@@ -43,7 +43,7 @@ jobs:
       - name: Write the snapshot patch
         if: steps.archive.outputs.added == 'true'
         run: |
-          git add -A -- src/content
+          git add -A -- src/content src/assets
           git diff --cached --binary > "$RUNNER_TEMP/archive.patch"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.archive.outputs.added == 'true'
@@ -54,8 +54,9 @@ jobs:
           retention-days: 1
 
   # Holds the bot app's key, so it never installs dependencies or builds. It
-  # applies the patch only when it adds new files under the snapshot folders of
-  # the slug it computes from the version itself.
+  # applies the patch only when it adds new files to the docs snapshot of the
+  # slug it computes from the version itself, or exact copies of current images
+  # to that slug's image folder.
   pull-request:
     needs: snapshot
     if: needs.snapshot.outputs.added == 'true'

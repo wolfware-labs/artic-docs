@@ -2,15 +2,18 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { tempDirs } from '../temp-dirs';
 
 const repo = resolve(__dirname, '../..');
 
 describe('archive-version', () => {
-  const work = tempDirs()('artic-archive-');
+  const tempDir = tempDirs();
+  const work = tempDir('artic-archive-');
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 
   it(
-    'snapshots the docs and builds the archived pages',
+    'snapshots the docs, builds the archived pages and hands all of it to the pull request',
     () => {
       // Copy only files git knows about (or would track), so build output and local
       // folders that are ignored or excluded stay out of the temp copy.
@@ -29,8 +32,10 @@ describe('archive-version', () => {
 
       // Start from a site with nothing archived, whatever the repo has archived by now.
       writeFileSync(join(work, 'versions.json'), '[]\n');
-      for (const entry of readdirSync(join(work, 'src/content/docs'))) {
-        if (/^\d+\.\d+$/.test(entry)) rmSync(join(work, 'src/content/docs', entry), { recursive: true, force: true });
+      for (const folder of ['src/content/docs', 'src/assets/examples']) {
+        for (const entry of readdirSync(join(work, folder))) {
+          if (/^\d+\.\d+$/.test(entry)) rmSync(join(work, folder, entry), { recursive: true, force: true });
+        }
       }
       const versionData = join(work, 'src/content/versions');
       if (existsSync(versionData)) {
@@ -38,6 +43,15 @@ describe('archive-version', () => {
           if (entry !== '.gitkeep') rmSync(join(versionData, entry), { recursive: true, force: true });
         }
       }
+
+      git(work, 'init', '-q');
+      git(work, 'add', '-A');
+      const base = git(work, 'write-tree').trim();
+      // What the pull-request job checks out: the same files, before the archive.
+      const checkout = tempDir('artic-archive-pr-');
+      git(work, 'checkout-index', '-a', `--prefix=${checkout}/`);
+      git(checkout, 'init', '-q');
+      git(checkout, 'add', '-A');
 
       execFileSync('node', ['scripts/archive-version.mjs', '0.1.0'], {
         cwd: work,
@@ -66,8 +80,34 @@ describe('archive-version', () => {
       expect(html).toContain('<meta name="docsearch:version" content="0.1">');
       // Our own banner override is still there.
       expect(html).toContain('prerelease-banner');
+
+      // The workflow's own step writes the patch. This copy has no commit, so the
+      // diff names the tree it started from.
+      const workflow = parse(readFileSync(join(repo, '.github/workflows/archive-docs.yml'), 'utf8')) as {
+        jobs: { snapshot: { steps: { name?: string; run?: string }[] } };
+      };
+      const step = workflow.jobs.snapshot.steps.find((s) => s.name === 'Write the snapshot patch')?.run ?? '';
+      const diff = 'git diff --cached --binary ';
+      expect(step).toContain(diff);
+      const out = tempDir('artic-archive-patch-');
+      execFileSync('bash', ['-ec', step.replace(diff, `${diff}${base} `)], {
+        cwd: work,
+        env: { ...process.env, RUNNER_TEMP: out },
+      });
+      execFileSync('node', ['scripts/apply-archive.mjs', join(out, 'archive.patch'), '0.1.0'], {
+        cwd: checkout,
+        stdio: 'inherit',
+        env: { ...process.env, GITHUB_OUTPUT: '' },
+      });
+
+      // The pull request holds exactly the files that were just built, so it
+      // builds too: a file the patch leaves out shows up here by name.
+      git(work, 'add', '-A');
+      const built = git(work, 'ls-files', '-s');
+      expect(built).toMatch(/\tsrc\/assets\/examples\/0\.1\/.+\.png$/m);
+      expect(git(checkout, 'ls-files', '-s')).toBe(built);
     },
-    180_000,
+    480_000,
   );
 });
 
