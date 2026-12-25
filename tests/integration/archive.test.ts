@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { childEnv, git } from '../git';
 import { tempDirs } from '../temp-dirs';
 
 const repo = resolve(__dirname, '../..');
@@ -10,17 +11,13 @@ const repo = resolve(__dirname, '../..');
 describe('archive-version', () => {
   const tempDir = tempDirs();
   const work = tempDir('artic-archive-');
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 
   it(
     'snapshots the docs, builds the archived pages and hands all of it to the pull request',
     () => {
       // Copy only files git knows about (or would track), so build output and local
       // folders that are ignored or excluded stay out of the temp copy.
-      const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-        cwd: repo,
-        encoding: 'utf8',
-      })
+      const files = git(repo, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
         .split('\0')
         .filter((f) => f && existsSync(join(repo, f)));
       for (const file of files) {
@@ -63,7 +60,7 @@ describe('archive-version', () => {
       execFileSync('node', ['scripts/archive-version.mjs', '0.1.0'], {
         cwd: work,
         stdio: 'inherit',
-        env: process.env,
+        env: childEnv(),
       });
 
       expect(existsSync(join(work, 'src/content/docs/0.1/docs/start-here/install.mdx'))).toBe(true);
@@ -99,12 +96,12 @@ describe('archive-version', () => {
       const out = tempDir('artic-archive-patch-');
       execFileSync('bash', ['-ec', step.replace(diff, `${diff}${base} `)], {
         cwd: work,
-        env: { ...process.env, RUNNER_TEMP: out },
+        env: { ...childEnv(), RUNNER_TEMP: out },
       });
       execFileSync('node', ['scripts/apply-archive.mjs', join(out, 'archive.patch'), '0.1.0'], {
         cwd: checkout,
         stdio: 'inherit',
-        env: { ...process.env, GITHUB_OUTPUT: '' },
+        env: { ...childEnv(), GITHUB_OUTPUT: '' },
       });
 
       // The pull request holds exactly the files that were just built, so it
@@ -139,7 +136,7 @@ describe('archive-version early exits', () => {
     return spawnSync('node', ['scripts/archive-version.mjs', version], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, ARCHIVE_BUILD_CMD: join(dir, 'build.sh'), ...extra },
+      env: { ...childEnv(), ARCHIVE_BUILD_CMD: join(dir, 'build.sh'), ...extra },
     });
   }
 

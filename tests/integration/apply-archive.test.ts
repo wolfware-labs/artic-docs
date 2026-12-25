@@ -1,7 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { childEnv, git } from '../git';
 import { tempDirs } from '../temp-dirs';
 
 const repo = resolve(__dirname, '../..');
@@ -9,7 +10,9 @@ const repo = resolve(__dirname, '../..');
 describe('apply-archive', () => {
   const tempDir = tempDirs();
 
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   // A git repository with the given files staged and nothing committed.
   function stagedRepo(files: Record<string, string>) {
@@ -56,7 +59,7 @@ describe('apply-archive', () => {
     const result = spawnSync('node', ['scripts/apply-archive.mjs', patch, version], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, GITHUB_OUTPUT: out },
+      env: { ...childEnv(), GITHUB_OUTPUT: out },
     });
     return { ...result, output: existsSync(out) ? readFileSync(out, 'utf8') : '' };
   }
@@ -87,6 +90,22 @@ describe('apply-archive', () => {
     ]);
     expect(clean(dir)).toBe('');
     expect(result.output).toBe('slug=0.1\n');
+  });
+
+  it('leaves a repository named by the environment alone', () => {
+    const decoy = tempDir('artic-apply-decoy-');
+    git(decoy, 'init', '-q');
+
+    vi.stubEnv('GIT_DIR', join(decoy, '.git'));
+    vi.stubEnv('GIT_INDEX_FILE', join(decoy, '.git/index'));
+    const dir = site();
+    const result = run(dir, patchFrom(snapshot), '0.1.0');
+    vi.unstubAllEnvs();
+
+    expect(git(decoy, 'ls-files')).toBe('');
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(git(dir, 'ls-files', 'src/content/docs/0.1')).toBe('src/content/docs/0.1/docs/a.md\n');
   });
 
   it.each([
