@@ -27,8 +27,15 @@ describe('archive-version', () => {
         cpSync(join(repo, file), join(work, file), { recursive: true });
       }
       // A symlinked node_modules makes Vite treat every dependency as outside the project
-      // root, which breaks Astro's style handling, so the install is copied instead.
-      execFileSync('cp', ['-a', join(repo, 'node_modules'), join(work, 'node_modules')]);
+      // root, which breaks Astro's style handling, so the install is copied instead. The
+      // other dot folders are caches that tools write to while the tests run, and a file
+      // that goes away in the middle of the copy fails it, so they stay behind.
+      const installed = readdirSync(join(repo, 'node_modules')).filter(
+        (entry) => !entry.startsWith('.') || ['.bin', '.pnpm', '.modules.yaml'].includes(entry),
+      );
+      mkdirSync(join(work, 'node_modules'));
+      execFileSync('cp', ['-a', ...installed.map((entry) => join(repo, 'node_modules', entry)), join(work, 'node_modules')]);
+      expect(existsSync(join(work, 'node_modules/.vitest-cache'))).toBe(false);
 
       // Start from a site with nothing archived, whatever the repo has archived by now.
       writeFileSync(join(work, 'versions.json'), '[]\n');
