@@ -80,8 +80,8 @@ jobs:
         run: node scripts/apply-archive.mjs "$RUNNER_TEMP/archive/archive.patch" "$VERSION"
         env:
           VERSION: ${{ github.event.client_payload.version || inputs.version }}
-      # GitHub doesn't start workflows for a pull request opened with
-      # github.token, so CI would never report on it. The bot app's token does.
+      # CI on a pull request opened with github.token waits until someone with
+      # write access approves it. With the bot app's token it runs at once.
       - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         id: token
         with:
