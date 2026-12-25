@@ -68,9 +68,13 @@ node scripts/archive-version.mjs "$version"
 ```
 
 The script adds a major.minor slug to `versions.json` and runs `pnpm build`, which makes
-starlight-versions copy the current docs into a versioned snapshot under `src/content/`.
+starlight-versions copy the current docs into a versioned snapshot under `src/content/`,
+and the images they use from `src/assets/examples/` into `src/assets/examples/<slug>/`.
 Contributor docs are left out of snapshots because they always track `main`. Commit
-`versions.json` and the new files under `src/content/`.
+`versions.json` and the new files under `src/content/` and `src/assets/`.
+
+Keep the images of docs pages directly in `src/assets/examples/`. The archive test fails for
+a Markdown image that points into `public/` or into another folder under `src/assets/`.
 
 ## Deploying
 
@@ -121,15 +125,21 @@ gh api repos/wolfware-labs/artic-docs/dispatches \
 ```
 
 The workflow archives the docs and opens a pull request titled
-`docs: archive the 0.2 docs`. Pull requests opened with the workflow token don't trigger
-`ci.yml`, so the workflow builds and tests the archive itself. It does that in a
-`snapshot` job, which hands the new files under `src/content/` to a `pull-request` job
-as a patch. That job installs nothing; `scripts/apply-archive.mjs` applies the patch
-only if it adds new regular files under `src/content/docs/<slug>/` and
-`src/content/versions/<slug>.json`, then adds the slug to `versions.json`, and the job
-opens the pull request with the bot app's token. A patch release of a line
-that is already archived, like 0.1.1 after 0.1.0, does nothing. To run it by hand, start
-"Archive docs" from the Actions tab and enter the version.
+`docs: archive the 0.2 docs`. A `snapshot` job builds and tests the archive, then hands
+the new files under `src/content/` and `src/assets/` to a `pull-request` job as a patch.
+That job installs nothing. `scripts/apply-archive.mjs` applies the patch only if every
+change in it is a new regular file in one of these places:
+
+- `src/content/docs/<slug>/`
+- `src/content/versions/<slug>.json`
+- `src/assets/examples/<slug>/`, and only an exact copy of the file with the same name in
+  `src/assets/examples/`
+
+The script then adds the slug to `versions.json`, and the job opens the pull request with
+the bot app's token. With the workflow token, `ci.yml` would not run until someone with
+write access approved it. A patch release of a line that is already archived, like 0.1.1
+after 0.1.0, does nothing. To run the workflow by hand, start "Archive docs" from the
+Actions tab and enter the version.
 
 ### Checking the image locally
 
