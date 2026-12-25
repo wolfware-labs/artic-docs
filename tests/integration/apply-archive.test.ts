@@ -1,7 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { childEnv, git } from '../git';
 import { tempDirs } from '../temp-dirs';
 
 const repo = resolve(__dirname, '../..');
@@ -9,7 +10,9 @@ const repo = resolve(__dirname, '../..');
 describe('apply-archive', () => {
   const tempDir = tempDirs();
 
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   // A git repository with the given files staged and nothing committed.
   function stagedRepo(files: Record<string, string>) {
@@ -23,7 +26,13 @@ describe('apply-archive', () => {
     return dir;
   }
 
-  const base = { 'versions.json': '[]\n', 'README.md': 'readme\n', 'src/content/docs/docs/a.md': 'current\n' };
+  const base = {
+    'versions.json': '[]\n',
+    'README.md': 'readme\n',
+    'src/content/docs/docs/a.md': 'current\n',
+    'src/assets/examples/hello.png': 'image\0\n',
+    'src/assets/examples/sub/n.png': 'nested\0\n',
+  };
 
   // The patch the snapshot job would upload: whatever `change` does, against `base`.
   function patchFrom(change: (dir: string) => void) {
@@ -50,7 +59,7 @@ describe('apply-archive', () => {
     const result = spawnSync('node', ['scripts/apply-archive.mjs', patch, version], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, GITHUB_OUTPUT: out },
+      env: { ...childEnv(), GITHUB_OUTPUT: out },
     });
     return { ...result, output: existsSync(out) ? readFileSync(out, 'utf8') : '' };
   }
@@ -62,6 +71,8 @@ describe('apply-archive', () => {
     writeFileSync(join(dir, 'src/content/docs/0.1/docs/a.md'), 'archived\n');
     mkdirSync(join(dir, 'src/content/versions'), { recursive: true });
     writeFileSync(join(dir, 'src/content/versions/0.1.json'), '{}\n');
+    mkdirSync(join(dir, 'src/assets/examples/0.1'));
+    cpSync(join(dir, 'src/assets/examples/hello.png'), join(dir, 'src/assets/examples/0.1/hello.png'));
   };
 
   it('applies the snapshot and records the version', () => {
@@ -71,12 +82,30 @@ describe('apply-archive', () => {
     expect(result.status).toBe(0);
     expect(readFileSync(join(dir, 'src/content/docs/0.1/docs/a.md'), 'utf8')).toBe('archived\n');
     expect(JSON.parse(readFileSync(join(dir, 'versions.json'), 'utf8'))).toEqual(['0.1']);
-    expect(git(dir, 'ls-files', 'src/content/docs/0.1', 'src/content/versions').split('\n').filter(Boolean)).toEqual([
+    expect(readFileSync(join(dir, 'src/assets/examples/0.1/hello.png'), 'utf8')).toBe('image\0\n');
+    expect(git(dir, 'ls-files', 'src/assets/examples/0.1', 'src/content/docs/0.1', 'src/content/versions').split('\n').filter(Boolean)).toEqual([
+      'src/assets/examples/0.1/hello.png',
       'src/content/docs/0.1/docs/a.md',
       'src/content/versions/0.1.json',
     ]);
     expect(clean(dir)).toBe('');
     expect(result.output).toBe('slug=0.1\n');
+  });
+
+  it('leaves a repository named by the environment alone', () => {
+    const decoy = tempDir('artic-apply-decoy-');
+    git(decoy, 'init', '-q');
+
+    vi.stubEnv('GIT_DIR', join(decoy, '.git'));
+    vi.stubEnv('GIT_INDEX_FILE', join(decoy, '.git/index'));
+    const dir = site();
+    const result = run(dir, patchFrom(snapshot), '0.1.0');
+    vi.unstubAllEnvs();
+
+    expect(git(decoy, 'ls-files')).toBe('');
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(git(dir, 'ls-files', 'src/content/docs/0.1')).toBe('src/content/docs/0.1/docs/a.md\n');
   });
 
   it.each([
@@ -124,6 +153,32 @@ describe('apply-archive', () => {
       'outside the 0.1 snapshot: src/content/docs/0.2/x.md',
     ],
     [
+      'an image that is not a copy',
+      (d: string) => {
+        snapshot(d);
+        writeFileSync(join(d, 'src/assets/examples/0.1/hello.png'), '<script>x</script>\n');
+      },
+      'not a copy of a current image: src/assets/examples/0.1/hello.png',
+    ],
+    [
+      'an image it adds beside its own copy',
+      (d: string) => {
+        snapshot(d);
+        writeFileSync(join(d, 'src/assets/examples/new.png'), 'new\n');
+        writeFileSync(join(d, 'src/assets/examples/0.1/new.png'), 'new\n');
+      },
+      'not a copy of a current image: src/assets/examples/0.1/new.png',
+    ],
+    [
+      'a copy of an image in a nested folder',
+      (d: string) => {
+        snapshot(d);
+        mkdirSync(join(d, 'src/assets/examples/0.1/sub'));
+        cpSync(join(d, 'src/assets/examples/sub/n.png'), join(d, 'src/assets/examples/0.1/sub/n.png'));
+      },
+      'not a copy of a current image: src/assets/examples/0.1/sub/n.png',
+    ],
+    [
       'no version file',
       (d: string) => {
         snapshot(d);
@@ -138,6 +193,7 @@ describe('apply-archive', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(problem);
     expect(existsSync(join(dir, 'src/content/docs/0.1'))).toBe(false);
+    expect(existsSync(join(dir, 'src/assets/examples/0.1'))).toBe(false);
     expect(readFileSync(join(dir, 'versions.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(join(dir, 'README.md'), 'utf8')).toBe('readme\n');
     expect(git(dir, 'write-tree')).toBe(tree);

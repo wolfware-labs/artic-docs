@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addVersion, readVersions, versionSlug } from '../src/lib/versions.mjs';
-import { archiveEntryProblems, parseRawDiff } from './lib/archive-patch.mjs';
+import { archiveEntryProblems, IMAGES, parseRawDiff, regularFiles } from './lib/archive-patch.mjs';
 
 // Applies the docs snapshot built by the archive workflow's first job and
 // records the version, so the pull request job never runs the build itself.
@@ -35,7 +35,8 @@ try {
   const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') };
   git(['read-tree', base], env);
   git(['apply', '--cached', resolve(patch)], env);
-  problems = archiveEntryProblems(parseRawDiff(git(['diff-index', '--cached', '--raw', '-z', '--no-renames', base], env)), slug);
+  const entries = parseRawDiff(git(['diff-index', '--cached', '--raw', '-z', '--no-renames', base], env));
+  problems = archiveEntryProblems(entries, slug, regularFiles(git(['ls-tree', '-z', base, IMAGES])));
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

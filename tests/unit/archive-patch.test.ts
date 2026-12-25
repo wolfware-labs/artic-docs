@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { archiveEntryProblems, parseRawDiff } from '../../scripts/lib/archive-patch.mjs';
+import { archiveEntryProblems, parseRawDiff, regularFiles } from '../../scripts/lib/archive-patch.mjs';
 
 const Z = '0'.repeat(40);
 const H = 'a'.repeat(40);
@@ -8,13 +8,30 @@ describe('parseRawDiff', () => {
   test('reads modes, status and path from NUL-separated raw output', () => {
     const raw = `:000000 100644 ${Z} ${H} A\0src/content/docs/0.1/a b.md\0:100644 000000 ${H} ${Z} D\0x\n.md\0`;
     expect(parseRawDiff(raw)).toEqual([
-      { oldMode: '000000', newMode: '100644', status: 'A', path: 'src/content/docs/0.1/a b.md' },
-      { oldMode: '100644', newMode: '000000', status: 'D', path: 'x\n.md' },
+      { oldMode: '000000', newMode: '100644', sha: H, status: 'A', path: 'src/content/docs/0.1/a b.md' },
+      { oldMode: '100644', newMode: '000000', sha: Z, status: 'D', path: 'x\n.md' },
     ]);
   });
 
   test('reads nothing from empty output', () => {
     expect(parseRawDiff('')).toEqual([]);
+  });
+});
+
+describe('regularFiles', () => {
+  test('maps each regular file to its blob and leaves out everything else', () => {
+    const raw = [
+      `100644 blob ${H}\ta b\t.png`,
+      `120000 blob ${H}\tlink.png`,
+      `100755 blob ${H}\trun.png`,
+      `040000 tree ${H}\t0.1`,
+      '',
+    ].join('\0');
+    expect(regularFiles(raw)).toEqual(new Map([['a b\t.png', H]]));
+  });
+
+  test('reads nothing from empty output', () => {
+    expect(regularFiles('')).toEqual(new Map());
   });
 });
 
@@ -92,5 +109,56 @@ describe('archiveEntryProblems', () => {
       { oldMode: '100644', newMode: '100644', status: 'M', path: 'src/content/versions/0.1.json' },
     ];
     expect(archiveEntryProblems(entries, '0.1')).toEqual(['not a new file (M): src/content/versions/0.1.json']);
+  });
+
+  describe('images', () => {
+    const other = 'b'.repeat(40);
+    const current = new Map([['src/assets/examples/hello.png', H]]);
+    const image = (path: string, { sha = H, newMode = '100644' } = {}) => ({ ...add(path, newMode), sha });
+    const problems = (entry: ReturnType<typeof image>, images?: Map<string, string>) =>
+      archiveEntryProblems([add('src/content/docs/0.1/a.md'), version, entry], '0.1', images);
+
+    test('accepts a copy of a current image', () => {
+      expect(problems(image('src/assets/examples/0.1/hello.png'), current)).toEqual([]);
+    });
+
+    test.each([
+      ['other content under a current name', image('src/assets/examples/0.1/hello.png', { sha: other })],
+      ['a name no current image has', image('src/assets/examples/0.1/evil.png')],
+      ['a script', image('src/assets/examples/0.1/evil.js')],
+      ['a nested folder', image('src/assets/examples/0.1/sub/hello.png')],
+      ['a name that differs in case', image('src/assets/examples/0.1/Hello.png')],
+      ['a name with a line end', image('src/assets/examples/0.1/hello.png\n')],
+    ])('rejects %s', (_name, entry) => {
+      expect(problems(entry, current)).toEqual([`not a copy of a current image: ${entry.path}`]);
+    });
+
+    test('rejects every image when no current image is known', () => {
+      expect(problems(image('src/assets/examples/0.1/hello.png'))).toEqual([
+        'not a copy of a current image: src/assets/examples/0.1/hello.png',
+      ]);
+    });
+
+    test('rejects an unknown image whose entry has no blob', () => {
+      const entry = add('src/assets/examples/0.1/evil.png');
+      expect(archiveEntryProblems([add('src/content/docs/0.1/a.md'), version, entry], '0.1', current)).toEqual([
+        'not a copy of a current image: src/assets/examples/0.1/evil.png',
+      ]);
+    });
+
+    test.each([
+      ['another version', 'src/assets/examples/0.2/hello.png'],
+      ['a version with the slug as prefix', 'src/assets/examples/0.10/hello.png'],
+      ['the current images', 'src/assets/examples/new.png'],
+      ['another assets folder', 'src/assets/0.1/hello.png'],
+      ['the public folder', 'public/0.1/hello.png'],
+    ])('rejects an image in %s', (_name, path) => {
+      expect(problems(image(path), current)).toEqual([`outside the 0.1 snapshot: ${path}`]);
+    });
+
+    test.each(['120000', '160000', '100755'])('rejects an image with mode %s', (newMode) => {
+      const path = 'src/assets/examples/0.1/hello.png';
+      expect(problems(image(path, { newMode }), current)).toEqual([`not a regular file (${newMode}): ${path}`]);
+    });
   });
 });

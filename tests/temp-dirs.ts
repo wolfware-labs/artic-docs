@@ -7,7 +7,9 @@ import { afterAll } from 'vitest';
 // every folder the returned function made, so no test has to remember to.
 export function tempDirs(): (prefix: string) => string {
   const dirs: string[] = [];
-  afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  // The archive test's folder holds a copy of node_modules, which can take longer
+  // to remove than the 10 seconds a hook gets by default.
+  afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })), 120_000);
   return (prefix) => {
     const dir = mkdtempSync(join(tmpdir(), prefix));
     dirs.push(dir);
